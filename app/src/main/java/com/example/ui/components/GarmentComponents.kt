@@ -55,15 +55,17 @@ import com.example.data.BcvRateState
 import com.example.data.model.CAP_EMBROIDERY_OPTIONS
 import com.example.data.model.PriceCalculation
 import com.example.data.model.StudioPhotoPreset
-import com.example.ui.theme.BcvBannerBorder
 import com.example.ui.theme.CoralSoldOut
 import com.example.ui.theme.EmeraldAvailable
+import com.example.ui.theme.EmeraldContainer
 import com.example.ui.theme.MarbleBackground
+import com.example.ui.theme.MarbleBorder
 import com.example.ui.theme.MarbleVeinLight
 import com.example.ui.theme.MarbleVeinSlate
-import com.example.ui.theme.PriceBcvYellow
+import com.example.ui.theme.PriceBcvYellowOnWhite
 import com.example.ui.theme.PriceSolidBoxBg
-import com.example.ui.theme.PriceUsdOnSolidGreen
+import com.example.ui.theme.PriceUsdGreen
+import com.example.ui.theme.SlateMuted
 import java.text.DecimalFormat
 import java.text.DecimalFormatSymbols
 import java.text.NumberFormat
@@ -207,14 +209,14 @@ fun BcvPriceReferenceText(
   Surface(
     shape = RoundedCornerShape(6.dp),
     color = PriceSolidBoxBg,
-    border = BorderStroke(1.dp, BcvBannerBorder.copy(alpha = 0.7f)),
+    border = BorderStroke(1.dp, MarbleBorder),
     modifier = modifier,
   ) {
     Text(
       text = text,
       style = MaterialTheme.typography.labelSmall,
       fontWeight = FontWeight.Bold,
-      color = PriceBcvYellow,
+      color = PriceBcvYellowOnWhite,
       maxLines = 1,
       overflow = TextOverflow.Ellipsis,
       modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
@@ -239,7 +241,7 @@ fun UnifiedPriceBox(
   Surface(
     shape = RoundedCornerShape(10.dp),
     color = PriceSolidBoxBg,
-    border = BorderStroke(1.dp, BcvBannerBorder.copy(alpha = 0.75f)),
+    border = BorderStroke(1.dp, MarbleBorder),
     modifier = modifier,
   ) {
     Column(
@@ -254,13 +256,13 @@ fun UnifiedPriceBox(
         if (priceCalculation.hasBulkDiscount) {
           Surface(
             shape = RoundedCornerShape(4.dp),
-            color = PriceUsdOnSolidGreen.copy(alpha = 0.2f),
+            color = EmeraldContainer,
           ) {
             Text(
               text = "-10%",
               fontSize = 10.sp,
               fontWeight = FontWeight.Bold,
-              color = PriceUsdOnSolidGreen,
+              color = PriceUsdGreen,
               modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp),
             )
           }
@@ -268,7 +270,7 @@ fun UnifiedPriceBox(
             text = formatUsd(priceCalculation.subtotalUsd),
             fontSize = 12.sp,
             textDecoration = TextDecoration.LineThrough,
-            color = Color.White.copy(alpha = 0.72f),
+            color = SlateMuted,
             maxLines = 1,
           )
         }
@@ -276,7 +278,7 @@ fun UnifiedPriceBox(
           text = formatUsd(priceCalculation.finalTotalUsd),
           fontSize = 23.sp,
           fontWeight = FontWeight.Bold,
-          color = PriceUsdOnSolidGreen,
+          color = PriceUsdGreen,
           maxLines = 1,
         )
       }
@@ -284,7 +286,7 @@ fun UnifiedPriceBox(
         text = bcvText,
         fontSize = 12.sp,
         fontWeight = FontWeight.Bold,
-        color = PriceBcvYellow,
+        color = PriceBcvYellowOnWhite,
         maxLines = 1,
         overflow = TextOverflow.Ellipsis,
       )

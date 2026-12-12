@@ -294,10 +294,10 @@
       overflow: hidden;
     }
 
-    /* Unified Solid Price Box: larger USD green + yellow Bs. without shadow */
+    /* Unified Solid Price Box: White background, larger green USD + yellow Bs. without shadow */
     .price-box {
-      background: var(--blue-dark);
-      border: 1px solid var(--blue-border);
+      background: #ffffff;
+      border: 1px solid var(--border);
       border-radius: 10px;
       padding: 7px 10px;
       display: inline-flex;
@@ -318,21 +318,21 @@
     .price-usd {
       font-size: 23px;
       font-weight: 700;
-      color: var(--usd-on-solid);
+      color: var(--usd-green);
       line-height: 1.1;
     }
 
     .price-old {
       font-size: 12px;
       text-decoration: line-through;
-      color: rgba(255, 255, 255, 0.72);
+      color: var(--muted);
     }
 
     .discount-tag {
       font-size: 10px;
       font-weight: 700;
-      color: var(--usd-on-solid);
-      background: rgba(74, 222, 128, 0.2);
+      color: var(--usd-green);
+      background: #dcfce7;
       padding: 1px 5px;
       border-radius: 4px;
     }
@@ -340,16 +340,16 @@
     .price-bcv {
       font-size: 12px;
       font-weight: 700;
-      color: var(--bcv-yellow);
+      color: #ca8a04;
       white-space: nowrap;
     }
 
     .price-bcv-pill {
       font-size: 11px;
       font-weight: 700;
-      color: var(--bcv-yellow);
-      background: var(--blue-dark);
-      border: 1px solid var(--blue-border);
+      color: #ca8a04;
+      background: #ffffff;
+      border: 1px solid var(--border);
       padding: 3px 8px;
       border-radius: 6px;
       white-space: nowrap;
