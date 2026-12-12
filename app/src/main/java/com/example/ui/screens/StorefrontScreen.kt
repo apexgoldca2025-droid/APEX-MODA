@@ -28,6 +28,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.Checkroom
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material3.Button
@@ -61,7 +62,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.material.icons.filled.Refresh
 import com.example.R
 import com.example.data.BcvRateState
 import com.example.data.model.GarmentCategory
@@ -96,21 +96,24 @@ fun StorefrontScreen(
   modifier: Modifier = Modifier,
 ) {
   BoxWithConstraints(modifier = modifier.fillMaxSize()) {
+    val isWideScreen = maxWidth >= 600.dp
     val columns = when {
+      maxWidth >= 1200.dp -> 4
       maxWidth >= 900.dp -> 3
-      maxWidth >= 560.dp -> 2
+      maxWidth >= 600.dp -> 2
       else -> 1
     }
+    val horizontalPad = if (isWideScreen) 20.dp else 12.dp
 
     LazyVerticalGrid(
       columns = GridCells.Fixed(columns),
-      contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
-      horizontalArrangement = Arrangement.spacedBy(14.dp),
-      verticalArrangement = Arrangement.spacedBy(16.dp),
+      contentPadding = PaddingValues(horizontal = horizontalPad, vertical = 10.dp),
+      horizontalArrangement = Arrangement.spacedBy(12.dp),
+      verticalArrangement = Arrangement.spacedBy(12.dp),
       modifier = Modifier.fillMaxSize(),
     ) {
       item(span = { GridItemSpan(columns) }) {
-        HeroEditorialBanner()
+        HeroEditorialBanner(compact = !isWideScreen)
       }
 
       item(span = { GridItemSpan(columns) }) {
@@ -121,69 +124,34 @@ fun StorefrontScreen(
       }
 
       item(span = { GridItemSpan(columns) }) {
-        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-          OutlinedTextField(
-            value = searchQuery,
-            onValueChange = onSearchQueryChange,
-            singleLine = true,
-            placeholder = { Text("Buscar camisas, pantalones, corte...") },
-            leadingIcon = {
-              Icon(
-                imageVector = Icons.Filled.Search,
-                contentDescription = "Buscar",
-                tint = MaterialTheme.colorScheme.primary,
-              )
-            },
-            trailingIcon = {
-              if (searchQuery.isNotEmpty()) {
-                IconButton(onClick = { onSearchQueryChange("") }) {
-                  Icon(
-                    imageVector = Icons.Filled.Close,
-                    contentDescription = "Limpiar búsqueda",
-                  )
-                }
-              }
-            },
-            colors = OutlinedTextFieldDefaults.colors(
-              focusedBorderColor = MaterialTheme.colorScheme.primary,
-              unfocusedBorderColor = MaterialTheme.colorScheme.outline,
-              focusedContainerColor = MaterialTheme.colorScheme.surface,
-              unfocusedContainerColor = MaterialTheme.colorScheme.surface,
-            ),
-            shape = MaterialTheme.shapes.medium,
-            modifier = Modifier
-              .fillMaxWidth()
-              .testTag("store_search_input"),
-          )
-
-          LazyRow(
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        if (maxWidth >= 680.dp) {
+          Row(
             modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalAlignment = Alignment.CenterVertically,
           ) {
-            item {
-              CategoryFilterChip(
-                label = stringResource(R.string.category_all),
-                selected = selectedCategory == null,
-                onClick = { onSelectCategory(null) },
-                testTag = "filter_all",
-              )
-            }
-            item {
-              CategoryFilterChip(
-                label = stringResource(R.string.category_shirts),
-                selected = selectedCategory == GarmentCategory.CAMISA,
-                onClick = { onSelectCategory(GarmentCategory.CAMISA) },
-                testTag = "filter_shirts",
-              )
-            }
-            item {
-              CategoryFilterChip(
-                label = stringResource(R.string.category_pants),
-                selected = selectedCategory == GarmentCategory.PANTALON,
-                onClick = { onSelectCategory(GarmentCategory.PANTALON) },
-                testTag = "filter_pants",
-              )
-            }
+            StoreSearchField(
+              searchQuery = searchQuery,
+              onSearchQueryChange = onSearchQueryChange,
+              modifier = Modifier.weight(1f),
+            )
+            CategoryFilterRow(
+              selectedCategory = selectedCategory,
+              onSelectCategory = onSelectCategory,
+            )
+          }
+        } else {
+          Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            StoreSearchField(
+              searchQuery = searchQuery,
+              onSearchQueryChange = onSearchQueryChange,
+              modifier = Modifier.fillMaxWidth(),
+            )
+            CategoryFilterRow(
+              selectedCategory = selectedCategory,
+              onSelectCategory = onSelectCategory,
+              modifier = Modifier.fillMaxWidth(),
+            )
           }
         }
       }
@@ -242,6 +210,7 @@ fun StorefrontScreen(
               GarmentStoreCard(
                 product = product,
                 bcvRateState = bcvRateState,
+                horizontalMode = columns == 1,
                 onOpenProduct = { onOpenProduct(product) },
                 onRequestViaWhatsApp = { size -> onRequestViaWhatsApp(product, size) },
               )
@@ -251,21 +220,97 @@ fun StorefrontScreen(
       }
 
       item(span = { GridItemSpan(columns) }) {
-        Spacer(Modifier.height(16.dp))
+        Spacer(Modifier.height(12.dp))
       }
     }
   }
 }
 
 @Composable
-private fun HeroEditorialBanner() {
+private fun StoreSearchField(
+  searchQuery: String,
+  onSearchQueryChange: (String) -> Unit,
+  modifier: Modifier = Modifier,
+) {
+  OutlinedTextField(
+    value = searchQuery,
+    onValueChange = onSearchQueryChange,
+    singleLine = true,
+    placeholder = { Text("Buscar camisas, pantalones, corte...") },
+    leadingIcon = {
+      Icon(
+        imageVector = Icons.Filled.Search,
+        contentDescription = "Buscar",
+        tint = MaterialTheme.colorScheme.primary,
+      )
+    },
+    trailingIcon = {
+      if (searchQuery.isNotEmpty()) {
+        IconButton(onClick = { onSearchQueryChange("") }) {
+          Icon(
+            imageVector = Icons.Filled.Close,
+            contentDescription = "Limpiar búsqueda",
+          )
+        }
+      }
+    },
+    colors = OutlinedTextFieldDefaults.colors(
+      focusedBorderColor = MaterialTheme.colorScheme.primary,
+      unfocusedBorderColor = MaterialTheme.colorScheme.outline,
+      focusedContainerColor = MaterialTheme.colorScheme.surface,
+      unfocusedContainerColor = MaterialTheme.colorScheme.surface,
+    ),
+    shape = MaterialTheme.shapes.medium,
+    modifier = modifier.testTag("store_search_input"),
+  )
+}
+
+@Composable
+private fun CategoryFilterRow(
+  selectedCategory: GarmentCategory?,
+  onSelectCategory: (GarmentCategory?) -> Unit,
+  modifier: Modifier = Modifier,
+) {
+  LazyRow(
+    horizontalArrangement = Arrangement.spacedBy(8.dp),
+    modifier = modifier,
+  ) {
+    item {
+      CategoryFilterChip(
+        label = stringResource(R.string.category_all),
+        selected = selectedCategory == null,
+        onClick = { onSelectCategory(null) },
+        testTag = "filter_all",
+      )
+    }
+    item {
+      CategoryFilterChip(
+        label = stringResource(R.string.category_shirts),
+        selected = selectedCategory == GarmentCategory.CAMISA,
+        onClick = { onSelectCategory(GarmentCategory.CAMISA) },
+        testTag = "filter_shirts",
+      )
+    }
+    item {
+      CategoryFilterChip(
+        label = stringResource(R.string.category_pants),
+        selected = selectedCategory == GarmentCategory.PANTALON,
+        onClick = { onSelectCategory(GarmentCategory.PANTALON) },
+        testTag = "filter_pants",
+      )
+    }
+  }
+}
+
+@Composable
+private fun HeroEditorialBanner(compact: Boolean) {
   Card(
     shape = MaterialTheme.shapes.large,
     border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.35f)),
     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
     modifier = Modifier
       .fillMaxWidth()
-      .height(190.dp),
+      .height(if (compact) 142.dp else 176.dp),
   ) {
     Box(modifier = Modifier.fillMaxSize()) {
       Image(
@@ -280,9 +325,9 @@ private fun HeroEditorialBanner() {
           .background(
             Brush.horizontalGradient(
               colors = listOf(
-                Color.Black.copy(alpha = 0.88f),
-                Color.Black.copy(alpha = 0.45f),
-                Color.Black.copy(alpha = 0.15f),
+                Color.Black.copy(alpha = 0.90f),
+                Color.Black.copy(alpha = 0.52f),
+                Color.Black.copy(alpha = 0.18f),
               )
             )
           )
@@ -290,9 +335,9 @@ private fun HeroEditorialBanner() {
       Column(
         modifier = Modifier
           .align(Alignment.CenterStart)
-          .padding(20.dp)
-          .fillMaxWidth(0.75f),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
+          .padding(horizontal = 16.dp, vertical = 14.dp)
+          .fillMaxWidth(if (compact) 0.88f else 0.72f),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
       ) {
         Surface(
           shape = RoundedCornerShape(50),
@@ -303,16 +348,16 @@ private fun HeroEditorialBanner() {
             text = "EDICIÓN APEX GOLD",
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.primary,
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.dp),
           )
         }
         Text(
           text = "Camisas & Pantalones",
-          style = MaterialTheme.typography.headlineLarge,
+          style = if (compact) MaterialTheme.typography.headlineMedium else MaterialTheme.typography.headlineLarge,
           color = MaterialTheme.colorScheme.onBackground,
         )
         Text(
-          text = "Elige tu talla desde el menú desplegable de cada prenda y compra al instante.",
+          text = "Elige tu talla en la barra desplegable y solicita directo por WhatsApp.",
           style = MaterialTheme.typography.bodySmall,
           color = MaterialTheme.colorScheme.onSurfaceVariant,
           maxLines = 2,
@@ -371,7 +416,7 @@ private fun BcvDailyRateBanner(
     Row(
       modifier = Modifier
         .fillMaxWidth()
-        .padding(horizontal = 14.dp, vertical = 8.dp),
+        .padding(start = 14.dp, end = 6.dp, top = 6.dp, bottom = 6.dp),
       horizontalArrangement = Arrangement.SpaceBetween,
       verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -400,7 +445,7 @@ private fun BcvDailyRateBanner(
         onClick = onRefresh,
         enabled = !bcvRateState.isLoading,
         modifier = Modifier
-          .size(40.dp)
+          .size(48.dp)
           .testTag("refresh_bcv_button"),
       ) {
         Icon(
@@ -418,6 +463,7 @@ private fun BcvDailyRateBanner(
 private fun GarmentStoreCard(
   product: Product,
   bcvRateState: BcvRateState,
+  horizontalMode: Boolean,
   onOpenProduct: () -> Unit,
   onRequestViaWhatsApp: (String) -> Unit,
 ) {
@@ -436,97 +482,112 @@ private fun GarmentStoreCard(
       .fillMaxWidth()
       .testTag("product_card_${product.id}"),
   ) {
-    Column {
-      Box(
-        modifier = Modifier
-          .fillMaxWidth()
-          .aspectRatio(4f / 3f)
-          .clip(RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp))
-          .clickable(onClick = onOpenProduct),
-      ) {
-        GarmentImage(
-          imageKey = product.imageKey,
-          contentDescription = product.name,
-          modifier = Modifier.fillMaxSize(),
-        )
-        Box(
-          modifier = Modifier
-            .fillMaxSize()
-            .background(
-              Brush.verticalGradient(
-                colors = listOf(Color.Transparent, Color.Black.copy(alpha = 0.55f))
-              )
-            )
-        )
-        Row(
-          modifier = Modifier
-            .fillMaxWidth()
-            .padding(10.dp),
-          horizontalArrangement = Arrangement.SpaceBetween,
-          verticalAlignment = Alignment.CenterVertically,
-        ) {
-          Surface(
-            shape = RoundedCornerShape(50),
-            color = Color.Black.copy(alpha = 0.65f),
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.45f)),
-          ) {
-            Text(
-              text = product.categoryEnum().singularName.uppercase(),
-              style = MaterialTheme.typography.labelSmall,
-              color = MaterialTheme.colorScheme.primary,
-              modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
-            )
-          }
-          AvailabilityBadge(
-            available = product.available,
-            totalStock = product.totalStock(),
-          )
-        }
-        Surface(
-          shape = RoundedCornerShape(50),
-          color = Color.Black.copy(alpha = 0.68f),
-          modifier = Modifier
-            .align(Alignment.BottomEnd)
-            .padding(10.dp),
-        ) {
-          Row(
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
-          ) {
-            Icon(
-              imageVector = Icons.Filled.Visibility,
-              contentDescription = "Ver detalle",
-              tint = MaterialTheme.colorScheme.primary,
-              modifier = Modifier.size(14.dp),
-            )
-            Text(
-              text = "Ver detalle",
-              style = MaterialTheme.typography.labelSmall,
-              color = MaterialTheme.colorScheme.onBackground,
-            )
-          }
-        }
-      }
-
+    if (horizontalMode) {
       Column(
-        modifier = Modifier.padding(14.dp),
+        modifier = Modifier.padding(12.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
       ) {
         Row(
           modifier = Modifier.fillMaxWidth(),
-          horizontalArrangement = Arrangement.SpaceBetween,
+          horizontalArrangement = Arrangement.spacedBy(12.dp),
           verticalAlignment = Alignment.Top,
         ) {
-          Column(modifier = Modifier.weight(1f)) {
+          Box(
+            modifier = Modifier
+              .width(120.dp)
+              .height(152.dp)
+              .clip(MaterialTheme.shapes.small)
+              .clickable(onClick = onOpenProduct),
+          ) {
+            GarmentImage(
+              imageKey = product.imageKey,
+              contentDescription = product.name,
+              modifier = Modifier.fillMaxSize(),
+            )
+            Box(
+              modifier = Modifier
+                .fillMaxSize()
+                .background(
+                  Brush.verticalGradient(
+                    colors = listOf(Color.Transparent, Color.Black.copy(alpha = 0.6f))
+                  )
+                )
+            )
+            Surface(
+              shape = RoundedCornerShape(50),
+              color = Color.Black.copy(alpha = 0.7f),
+              border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.45f)),
+              modifier = Modifier
+                .align(Alignment.TopStart)
+                .padding(6.dp),
+            ) {
+              Text(
+                text = product.categoryEnum().singularName.uppercase(),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp),
+              )
+            }
+            Row(
+              modifier = Modifier
+                .align(Alignment.BottomStart)
+                .padding(6.dp),
+              verticalAlignment = Alignment.CenterVertically,
+              horizontalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+              Icon(
+                imageVector = Icons.Filled.Visibility,
+                contentDescription = "Ver detalle",
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(13.dp),
+              )
+              Text(
+                text = "Ver",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onBackground,
+              )
+            }
+          }
+
+          Column(
+            modifier = Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+          ) {
+            Row(
+              modifier = Modifier.fillMaxWidth(),
+              horizontalArrangement = Arrangement.SpaceBetween,
+              verticalAlignment = Alignment.CenterVertically,
+            ) {
+              AvailabilityBadge(
+                available = product.available,
+                totalStock = product.totalStock(),
+              )
+              Column(horizontalAlignment = Alignment.End) {
+                Text(
+                  text = formatUsd(product.price),
+                  style = MaterialTheme.typography.titleMedium,
+                  fontWeight = FontWeight.Bold,
+                  color = MaterialTheme.colorScheme.primary,
+                  modifier = Modifier.testTag("product_price_${product.id}"),
+                )
+              }
+            }
+
+            BcvPriceReferenceText(
+              usdAmount = product.price,
+              bcvRateState = bcvRateState,
+              modifier = Modifier.testTag("product_bcv_price_${product.id}"),
+            )
+
             Text(
               text = product.name,
-              style = MaterialTheme.typography.titleLarge,
+              style = MaterialTheme.typography.titleMedium,
               color = MaterialTheme.colorScheme.onSurface,
               maxLines = 1,
               overflow = TextOverflow.Ellipsis,
               modifier = Modifier.clickable(onClick = onOpenProduct),
             )
+
             if (product.description.isNotBlank()) {
               Text(
                 text = product.description,
@@ -536,66 +597,204 @@ private fun GarmentStoreCard(
                 overflow = TextOverflow.Ellipsis,
               )
             }
-          }
-          Spacer(Modifier.width(8.dp))
-          Column(horizontalAlignment = Alignment.End) {
-            Text(
-              text = formatUsd(product.price),
-              style = MaterialTheme.typography.titleLarge,
-              fontWeight = FontWeight.Bold,
-              color = MaterialTheme.colorScheme.primary,
-              modifier = Modifier.testTag("product_price_${product.id}"),
-            )
-            BcvPriceReferenceText(
-              usdAmount = product.price,
-              bcvRateState = bcvRateState,
-              modifier = Modifier.testTag("product_bcv_price_${product.id}"),
+
+            SizeDropdownSelector(
+              sizeStock = sizeEntries,
+              selectedSize = selectedSize,
+              onSizeSelected = { selectedSize = it },
+              enabled = product.available,
+              compact = true,
+              testTag = "card_size_dropdown_${product.id}",
             )
           }
         }
 
-        SizeDropdownSelector(
-          sizeStock = sizeEntries,
-          selectedSize = selectedSize,
-          onSizeSelected = { selectedSize = it },
-          enabled = product.available,
-          compact = true,
-          testTag = "card_size_dropdown_${product.id}",
-        )
-
-        Button(
+        WhatsAppCardButton(
+          product = product,
+          selectedStock = selectedStock,
+          canBuy = canBuy,
           onClick = { selectedSize?.let { onRequestViaWhatsApp(it) } },
-          enabled = canBuy,
-          colors = ButtonDefaults.buttonColors(
-            containerColor = WhatsAppGreen,
-            contentColor = OnWhatsAppGreen,
-            disabledContainerColor = MaterialTheme.colorScheme.surfaceVariant,
-            disabledContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-          ),
-          shape = MaterialTheme.shapes.small,
+        )
+      }
+    } else {
+      Column {
+        Box(
           modifier = Modifier
             .fillMaxWidth()
-            .height(48.dp)
-            .testTag("whatsapp_order_button_${product.id}"),
+            .aspectRatio(4f / 3f)
+            .clip(RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp))
+            .clickable(onClick = onOpenProduct),
         ) {
-          Icon(
-            imageVector = Icons.AutoMirrored.Filled.Send,
-            contentDescription = null,
-            modifier = Modifier.size(18.dp),
+          GarmentImage(
+            imageKey = product.imageKey,
+            contentDescription = product.name,
+            modifier = Modifier.fillMaxSize(),
           )
-          Spacer(Modifier.width(8.dp))
-          Text(
-            text = when {
-              !product.available -> "Prenda pausada"
-              selectedStock <= 0L -> "Talla agotada"
-              else -> stringResource(R.string.order_via_whatsapp)
-            },
-            style = MaterialTheme.typography.labelLarge,
-            fontWeight = FontWeight.Bold,
+          Box(
+            modifier = Modifier
+              .fillMaxSize()
+              .background(
+                Brush.verticalGradient(
+                  colors = listOf(Color.Transparent, Color.Black.copy(alpha = 0.55f))
+                )
+              )
+          )
+          Row(
+            modifier = Modifier
+              .fillMaxWidth()
+              .padding(10.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+          ) {
+            Surface(
+              shape = RoundedCornerShape(50),
+              color = Color.Black.copy(alpha = 0.65f),
+              border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.45f)),
+            ) {
+              Text(
+                text = product.categoryEnum().singularName.uppercase(),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+              )
+            }
+            AvailabilityBadge(
+              available = product.available,
+              totalStock = product.totalStock(),
+            )
+          }
+          Surface(
+            shape = RoundedCornerShape(50),
+            color = Color.Black.copy(alpha = 0.68f),
+            modifier = Modifier
+              .align(Alignment.BottomEnd)
+              .padding(10.dp),
+          ) {
+            Row(
+              modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+              verticalAlignment = Alignment.CenterVertically,
+              horizontalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+              Icon(
+                imageVector = Icons.Filled.Visibility,
+                contentDescription = "Ver detalle",
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(14.dp),
+              )
+              Text(
+                text = "Ver detalle",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onBackground,
+              )
+            }
+          }
+        }
+
+        Column(
+          modifier = Modifier.padding(14.dp),
+          verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+          Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.Top,
+          ) {
+            Column(modifier = Modifier.weight(1f)) {
+              Text(
+                text = product.name,
+                style = MaterialTheme.typography.titleLarge,
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.clickable(onClick = onOpenProduct),
+              )
+              if (product.description.isNotBlank()) {
+                Text(
+                  text = product.description,
+                  style = MaterialTheme.typography.bodySmall,
+                  color = MaterialTheme.colorScheme.onSurfaceVariant,
+                  maxLines = 2,
+                  overflow = TextOverflow.Ellipsis,
+                )
+              }
+            }
+            Spacer(Modifier.width(8.dp))
+            Column(horizontalAlignment = Alignment.End) {
+              Text(
+                text = formatUsd(product.price),
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.testTag("product_price_${product.id}"),
+              )
+              BcvPriceReferenceText(
+                usdAmount = product.price,
+                bcvRateState = bcvRateState,
+                modifier = Modifier.testTag("product_bcv_price_${product.id}"),
+              )
+            }
+          }
+
+          SizeDropdownSelector(
+            sizeStock = sizeEntries,
+            selectedSize = selectedSize,
+            onSizeSelected = { selectedSize = it },
+            enabled = product.available,
+            compact = true,
+            testTag = "card_size_dropdown_${product.id}",
+          )
+
+          WhatsAppCardButton(
+            product = product,
+            selectedStock = selectedStock,
+            canBuy = canBuy,
+            onClick = { selectedSize?.let { onRequestViaWhatsApp(it) } },
           )
         }
       }
     }
+  }
+}
+
+@Composable
+private fun WhatsAppCardButton(
+  product: Product,
+  selectedStock: Long,
+  canBuy: Boolean,
+  onClick: () -> Unit,
+) {
+  Button(
+    onClick = onClick,
+    enabled = canBuy,
+    colors = ButtonDefaults.buttonColors(
+      containerColor = WhatsAppGreen,
+      contentColor = OnWhatsAppGreen,
+      disabledContainerColor = MaterialTheme.colorScheme.surfaceVariant,
+      disabledContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+    ),
+    shape = MaterialTheme.shapes.small,
+    modifier = Modifier
+      .fillMaxWidth()
+      .height(48.dp)
+      .testTag("whatsapp_order_button_${product.id}"),
+  ) {
+    Icon(
+      imageVector = Icons.AutoMirrored.Filled.Send,
+      contentDescription = null,
+      modifier = Modifier.size(18.dp),
+    )
+    Spacer(Modifier.width(8.dp))
+    Text(
+      text = when {
+        !product.available -> "Prenda pausada"
+        selectedStock <= 0L -> "Talla agotada"
+        else -> stringResource(R.string.order_via_whatsapp)
+      },
+      style = MaterialTheme.typography.labelLarge,
+      fontWeight = FontWeight.Bold,
+      maxLines = 1,
+      overflow = TextOverflow.Ellipsis,
+    )
   }
 }
 

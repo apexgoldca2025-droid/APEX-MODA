@@ -1,0 +1,1186 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Apex Moda · Camisas y Pantalones</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: #0e0e12;
+      --surface: #16161c;
+      --surface-var: #21212b;
+      --elevated: #2a2a36;
+      --gold: #d4af37;
+      --gold-light: #f3d578;
+      --gold-container: #33280b;
+      --text: #faf8f3;
+      --muted: #b5aa98;
+      --border: #3a3429;
+      --border-soft: #28241e;
+      --emerald: #4ade80;
+      --amber: #fbbf24;
+      --coral: #f87171;
+      --wa: #25d366;
+      --wa-ink: #071a0e;
+      --radius: 16px;
+      --radius-sm: 10px;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+      min-height: 100vh;
+      line-height: 1.45;
+      overflow-x: hidden;
+    }
+
+    .serif { font-family: 'Playfair Display', Georgia, serif; }
+
+    /* Top Header - Full Width */
+    header {
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      width: 100%;
+      background: rgba(14, 14, 18, 0.94);
+      backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--border-soft);
+      padding: 12px clamp(12px, 2.5vw, 28px);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      cursor: pointer;
+    }
+
+    .brand-mark {
+      width: 34px;
+      height: 34px;
+      border-radius: 10px;
+      border: 1px solid rgba(212, 175, 55, 0.45);
+      background: var(--gold-container);
+      display: grid;
+      place-items: center;
+      color: var(--gold);
+      font-weight: 700;
+      font-size: 16px;
+    }
+
+    .brand-title {
+      font-family: 'Playfair Display', Georgia, serif;
+      font-size: clamp(18px, 2.2vw, 22px);
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--text);
+    }
+
+    .nav-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .nav-btn {
+      min-height: 42px;
+      padding: 8px 16px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--muted);
+      font-weight: 600;
+      font-size: 13px;
+      cursor: pointer;
+      transition: all 0.18s ease;
+    }
+
+    .nav-btn.active {
+      background: var(--gold);
+      color: var(--bg);
+      border-color: var(--gold);
+    }
+
+    /* Full Width Main Workspace */
+    main {
+      width: 100%;
+      padding: 14px clamp(12px, 2.5vw, 28px) 48px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    /* Hero Banner */
+    .hero {
+      position: relative;
+      width: 100%;
+      min-height: 165px;
+      border-radius: 20px;
+      overflow: hidden;
+      border: 1px solid rgba(212, 175, 55, 0.35);
+      background: var(--surface);
+      display: flex;
+      align-items: center;
+    }
+
+    .hero img {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      opacity: 0.55;
+    }
+
+    .hero::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(90deg, rgba(14,14,18,0.95) 0%, rgba(14,14,18,0.68) 55%, rgba(14,14,18,0.22) 100%);
+    }
+
+    .hero-content {
+      position: relative;
+      z-index: 2;
+      padding: clamp(18px, 3vw, 28px);
+      max-width: 680px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      width: fit-content;
+      padding: 4px 12px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      background: rgba(51, 40, 11, 0.9);
+      border: 1px solid rgba(212, 175, 55, 0.5);
+      color: var(--gold);
+    }
+
+    .hero h1 {
+      font-family: 'Playfair Display', Georgia, serif;
+      font-size: clamp(24px, 4vw, 36px);
+      line-height: 1.15;
+    }
+
+    .hero p {
+      font-size: 14px;
+      color: var(--muted);
+    }
+
+    /* BCV Banner */
+    .bcv-banner {
+      width: 100%;
+      background: var(--surface);
+      border: 1px solid rgba(212, 175, 55, 0.28);
+      border-radius: var(--radius-sm);
+      padding: 10px 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .bcv-title { font-size: 13px; font-weight: 700; color: var(--gold); }
+    .bcv-sub { font-size: 11px; color: var(--muted); }
+
+    .icon-btn {
+      min-width: 44px;
+      min-height: 44px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--surface-var);
+      color: var(--gold);
+      cursor: pointer;
+      display: grid;
+      place-items: center;
+      font-size: 16px;
+    }
+
+    /* Search & Filter Toolbar */
+    .toolbar {
+      width: 100%;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .search-box {
+      flex: 1 1 280px;
+      position: relative;
+    }
+
+    .search-box input {
+      width: 100%;
+      min-height: 48px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      color: var(--text);
+      padding: 10px 14px;
+      font-size: 14px;
+      outline: none;
+    }
+
+    .search-box input:focus { border-color: var(--gold); }
+
+    .chips {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .chip {
+      min-height: 42px;
+      padding: 8px 16px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--muted);
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .chip.active {
+      background: var(--gold);
+      color: var(--bg);
+      border-color: var(--gold);
+    }
+
+    /* Full-Width Responsive Catalog Grid */
+    .catalog-grid {
+      width: 100%;
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
+      gap: 14px;
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border-soft);
+      border-radius: var(--radius);
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .card-media {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 4 / 3;
+      background: var(--surface-var);
+      cursor: pointer;
+      overflow: hidden;
+    }
+
+    .card-media img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      transition: transform 0.28s ease;
+    }
+
+    .card:hover .card-media img { transform: scale(1.03); }
+
+    .media-top {
+      position: absolute;
+      top: 10px;
+      left: 10px;
+      right: 10px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .badge {
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 700;
+      backdrop-filter: blur(6px);
+    }
+
+    .badge-cat {
+      background: rgba(0,0,0,0.68);
+      border: 1px solid rgba(212,175,55,0.45);
+      color: var(--gold);
+    }
+
+    .badge-ok { background: #0e2b1a; color: var(--emerald); border: 1px solid rgba(74,222,128,0.4); }
+    .badge-low { background: #332609; color: var(--amber); border: 1px solid rgba(251,191,36,0.4); }
+    .badge-out { background: #3f1619; color: var(--coral); border: 1px solid rgba(248,113,113,0.4); }
+
+    .card-body {
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      flex: 1;
+    }
+
+    .card-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 10px;
+    }
+
+    .card-title {
+      font-family: 'Playfair Display', Georgia, serif;
+      font-size: 18px;
+      font-weight: 600;
+      color: var(--text);
+      cursor: pointer;
+    }
+
+    .card-desc {
+      font-size: 13px;
+      color: var(--muted);
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+
+    .price-col {
+      text-align: right;
+      flex-shrink: 0;
+    }
+
+    .price-usd {
+      font-size: 19px;
+      font-weight: 700;
+      color: var(--gold);
+    }
+
+    .price-bcv {
+      font-size: 11px;
+      color: var(--muted);
+      white-space: nowrap;
+    }
+
+    .size-select {
+      width: 100%;
+      min-height: 46px;
+      background: var(--surface-var);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      color: var(--text);
+      padding: 8px 12px;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .btn-wa {
+      width: 100%;
+      min-height: 48px;
+      margin-top: auto;
+      border: none;
+      border-radius: var(--radius-sm);
+      background: var(--wa);
+      color: var(--wa-ink);
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      padding: 10px 14px;
+      transition: filter 0.16s ease;
+    }
+
+    .btn-wa:hover:not(:disabled) { filter: brightness(1.06); }
+    .btn-wa:disabled {
+      background: var(--surface-var);
+      color: var(--muted);
+      cursor: not-allowed;
+    }
+
+    /* Mobile Full-Width Horizontal Cards */
+    @media (max-width: 599px) {
+      .catalog-grid { grid-template-columns: 1fr; }
+      .card { padding: 12px; gap: 10px; }
+      .card-top-row {
+        display: flex;
+        gap: 12px;
+        align-items: flex-start;
+      }
+      .card-media {
+        width: 120px;
+        height: 152px;
+        aspect-ratio: auto;
+        border-radius: 10px;
+        flex-shrink: 0;
+      }
+      .card-body { padding: 0; gap: 6px; }
+      .card-title { font-size: 16px; }
+      .price-usd { font-size: 17px; }
+    }
+
+    /* Modal Sheet */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 60;
+      background: rgba(0, 0, 0, 0.72);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 14px;
+    }
+
+    .modal-backdrop.open { display: flex; }
+
+    .modal {
+      width: 100%;
+      max-width: 560px;
+      max-height: 92vh;
+      overflow-y: auto;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .modal-img {
+      width: 100%;
+      aspect-ratio: 4 / 3;
+      object-fit: cover;
+      border-radius: 12px;
+    }
+
+    .field-group { display: flex; flex-direction: column; gap: 6px; }
+    .field-group label { font-size: 12px; color: var(--muted); font-weight: 600; }
+    .field-group input, .field-group textarea, .field-group select {
+      width: 100%;
+      min-height: 44px;
+      background: var(--surface-var);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      color: var(--text);
+      padding: 10px 12px;
+      font-size: 14px;
+      font-family: inherit;
+    }
+
+    .row-between {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .qty-box {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .qty-btn {
+      width: 40px;
+      height: 40px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--elevated);
+      color: var(--text);
+      font-size: 18px;
+      cursor: pointer;
+    }
+
+    /* Admin Dashboard */
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      gap: 12px;
+      width: 100%;
+    }
+
+    .kpi-card {
+      background: var(--surface);
+      border: 1px solid var(--border-soft);
+      border-radius: var(--radius);
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .kpi-label { font-size: 12px; color: var(--muted); }
+    .kpi-value { font-size: 24px; font-weight: 700; color: var(--text); }
+
+    .admin-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(330px, 1fr));
+      gap: 12px;
+      width: 100%;
+    }
+
+    .btn-gold {
+      min-height: 46px;
+      padding: 10px 18px;
+      border-radius: 10px;
+      border: none;
+      background: var(--gold);
+      color: var(--bg);
+      font-weight: 700;
+      font-size: 14px;
+      cursor: pointer;
+    }
+
+    .btn-outline {
+      min-height: 42px;
+      padding: 8px 14px;
+      border-radius: 10px;
+      border: 1px solid rgba(212,175,55,0.5);
+      background: transparent;
+      color: var(--gold);
+      font-weight: 600;
+      font-size: 13px;
+      cursor: pointer;
+    }
+
+    .btn-danger {
+      min-height: 42px;
+      padding: 8px 12px;
+      border-radius: 10px;
+      border: 1px solid rgba(248,113,113,0.45);
+      background: transparent;
+      color: var(--coral);
+      font-weight: 600;
+      font-size: 13px;
+      cursor: pointer;
+    }
+
+    .size-pill {
+      display: inline-block;
+      padding: 4px 8px;
+      border-radius: 6px;
+      font-size: 11px;
+      background: var(--surface-var);
+      border: 1px solid var(--border);
+      margin: 2px;
+    }
+
+    .hidden { display: none !important; }
+    .hint { font-size: 11px; color: var(--muted); text-align: center; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand" onclick="switchView('store')">
+      <div class="brand-mark">A</div>
+      <span class="brand-title">Apex Moda</span>
+    </div>
+    <div class="nav-actions">
+      <button id="btnViewStore" class="nav-btn active" onclick="switchView('store')">Tienda</button>
+      <button id="btnViewAdmin" class="nav-btn" onclick="switchView('admin')">Panel Admin</button>
+    </div>
+  </header>
+
+  <main>
+    <!-- STORE VIEW -->
+    <section id="storeView">
+      <div class="hero">
+        <img src="app/src/main/res/drawable/img_hero_banner_1797088985173.jpg" alt="Colección Apex Moda" />
+        <div class="hero-content">
+          <span class="pill">EDICIÓN APEX GOLD</span>
+          <h1>Camisas &amp; Pantalones</h1>
+          <p>Elige tu talla en la barra desplegable de cada prenda y solicita tu pedido directo por WhatsApp.</p>
+        </div>
+      </div>
+
+      <div class="bcv-banner" style="margin-top: 12px;">
+        <div>
+          <div id="bcvRateText" class="bcv-title">Consultando tasa BCV oficial del día...</div>
+          <div id="bcvSubText" class="bcv-sub">Referencia oficial BCV</div>
+        </div>
+        <button class="icon-btn" title="Actualizar tasa BCV" onclick="fetchBcvRate()">↻</button>
+      </div>
+
+      <div class="toolbar" style="margin-top: 12px;">
+        <div class="search-box">
+          <input id="searchInput" type="search" placeholder="Buscar camisas, pantalones, corte..." oninput="renderStore()" />
+        </div>
+        <div class="chips">
+          <button class="chip active" data-cat="ALL" onclick="setCategory('ALL', this)">Todas</button>
+          <button class="chip" data-cat="CAMISA" onclick="setCategory('CAMISA', this)">Camisas</button>
+          <button class="chip" data-cat="PANTALON" onclick="setCategory('PANTALON', this)">Pantalones</button>
+        </div>
+      </div>
+
+      <div id="catalogGrid" class="catalog-grid" style="margin-top: 14px;"></div>
+    </section>
+
+    <!-- ADMIN VIEW -->
+    <section id="adminView" class="hidden">
+      <div class="row-between" style="flex-wrap: wrap;">
+        <div>
+          <h2 class="serif" style="font-size: 26px;">Panel Administrador</h2>
+          <p style="font-size: 13px; color: var(--muted);">Edita precios, tallas, disponibilidad y consulta estadísticas en vivo.</p>
+        </div>
+        <button class="btn-gold" onclick="openAdminEditor(null)">+ Agregar Prenda</button>
+      </div>
+
+      <div class="bcv-banner" style="margin-top: 12px;">
+        <div>
+          <div id="adminBcvText" class="bcv-title">Tasa BCV hoy</div>
+          <div class="bcv-sub">Los cambios de precio se reflejan de inmediato en la tienda principal</div>
+        </div>
+        <button class="icon-btn" title="Actualizar tasa BCV" onclick="fetchBcvRate()">↻</button>
+      </div>
+
+      <div id="kpiGrid" class="kpi-grid" style="margin-top: 12px;"></div>
+      <div id="adminGrid" class="admin-grid" style="margin-top: 14px;"></div>
+    </section>
+  </main>
+
+  <!-- PRODUCT DETAIL & WHATSAPP MODAL -->
+  <div id="detailModal" class="modal-backdrop" onclick="if(event.target===this) closeDetailModal()">
+    <div class="modal">
+      <div class="row-between">
+        <span id="detailCat" class="pill">PRENDA</span>
+        <button class="icon-btn" onclick="closeDetailModal()">✕</button>
+      </div>
+      <img id="detailImg" class="modal-img" src="" alt="" />
+      <div class="row-between" style="align-items: flex-start;">
+        <h3 id="detailTitle" class="serif" style="font-size: 22px;"></h3>
+        <div class="price-col">
+          <div id="detailPriceUsd" class="price-usd"></div>
+          <div id="detailPriceBcv" class="price-bcv"></div>
+        </div>
+      </div>
+      <p id="detailDesc" style="font-size: 14px; color: var(--muted);"></p>
+
+      <div class="field-group">
+        <label for="detailSizeSelect">Talla disponible</label>
+        <select id="detailSizeSelect" class="size-select" onchange="updateDetailTotal()"></select>
+      </div>
+
+      <div class="row-between" style="background: var(--surface-var); padding: 10px 14px; border-radius: 10px; border: 1px solid var(--border);">
+        <span style="font-weight: 600; font-size: 14px;">Cantidad</span>
+        <div class="qty-box">
+          <button class="qty-btn" onclick="changeDetailQty(-1)">−</button>
+          <span id="detailQty" style="font-weight: 700; min-width: 24px; text-align: center;">1</span>
+          <button class="qty-btn" onclick="changeDetailQty(1)">+</button>
+        </div>
+      </div>
+
+      <div class="field-group">
+        <label for="custName">Tu nombre y apellido</label>
+        <input id="custName" type="text" placeholder="Ej. Carlos Pérez" />
+      </div>
+      <div class="field-group">
+        <label for="custPhone">Teléfono de contacto (opcional)</label>
+        <input id="custPhone" type="tel" placeholder="Ej. 0412-0000000" />
+      </div>
+      <div class="field-group">
+        <label for="custAddr">Ciudad o dirección de entrega (opcional)</label>
+        <input id="custAddr" type="text" placeholder="Ej. Caracas, Chacao" />
+      </div>
+
+      <div class="row-between">
+        <span style="color: var(--muted); font-weight: 600;">Monto total</span>
+        <div class="price-col">
+          <div id="detailTotalUsd" class="price-usd"></div>
+          <div id="detailTotalBcv" class="price-bcv"></div>
+        </div>
+      </div>
+
+      <button id="detailWaBtn" class="btn-wa" onclick="submitDetailWhatsApp()">Solicitar por WhatsApp</button>
+      <p class="hint">Te dirigirá al WhatsApp 0412-6012186 con tu prenda, datos y monto.</p>
+    </div>
+  </div>
+
+  <!-- ADMIN PRODUCT EDITOR MODAL -->
+  <div id="adminEditorModal" class="modal-backdrop" onclick="if(event.target===this) closeAdminEditor()">
+    <div class="modal">
+      <div class="row-between">
+        <h3 id="editorTitle" class="serif" style="font-size: 22px;">Editar Prenda</h3>
+        <button class="icon-btn" onclick="closeAdminEditor()">✕</button>
+      </div>
+      <div class="field-group">
+        <label for="edCat">Categoría</label>
+        <select id="edCat">
+          <option value="CAMISA">Camisa</option>
+          <option value="PANTALON">Pantalón</option>
+        </select>
+      </div>
+      <div class="field-group">
+        <label for="edName">Nombre de la prenda</label>
+        <input id="edName" type="text" placeholder="Ej. Camisa Obsidian Sastrería" />
+      </div>
+      <div class="field-group">
+        <label for="edDesc">Descripción</label>
+        <textarea id="edDesc" rows="2"></textarea>
+      </div>
+      <div class="field-group">
+        <label for="edPrice">Precio (USD)</label>
+        <input id="edPrice" type="number" step="0.01" min="0" oninput="updateEditorBcvHint()" />
+        <div id="edBcvHint" class="price-bcv" style="text-align: left;"></div>
+      </div>
+      <div class="field-group">
+        <label for="edImg">Imagen (ruta relativa o URL)</label>
+        <input id="edImg" type="text" />
+      </div>
+      <div class="field-group">
+        <label for="edSizes">Tallas y stock (formato: S:5, M:9, L:7)</label>
+        <input id="edSizes" type="text" placeholder="S:5, M:9, L:7, XL:4" />
+      </div>
+      <div class="row-between">
+        <label style="font-size: 14px; font-weight: 600;">Disponible en tienda</label>
+        <input id="edAvail" type="checkbox" style="width: 22px; height: 22px;" checked />
+      </div>
+      <button class="btn-gold" onclick="saveAdminProduct()">Guardar Cambios</button>
+    </div>
+  </div>
+
+  <script>
+    const WHATSAPP_NUMBER = "584126012186";
+    const STORAGE_KEY = "apex_moda_products_v1";
+    const STATS_KEY = "apex_moda_stats_v1";
+
+    const DEFAULT_PRODUCTS = [
+      {
+        id: "apex_1",
+        name: "Camisa Obsidian Sastrería",
+        description: "Camisa de corte slim en algodón egipcio negro mate con puños franceses y botones en tono oro cepillado.",
+        category: "CAMISA",
+        price: 89,
+        available: true,
+        image: "app/src/main/res/drawable/img_shirt_obsidian_1797088985683.jpg",
+        sizeStock: { S: 5, M: 9, L: 7, XL: 4 }
+      },
+      {
+        id: "apex_2",
+        name: "Camisa Lino Marfil Imperial",
+        description: "Tejido fresco de lino y seda en tono marfil con cuello italiano y caída estructurada para uso casual o formal.",
+        category: "CAMISA",
+        price: 78,
+        available: true,
+        image: "app/src/main/res/drawable/img_shirt_ivory_1797088989736.jpg",
+        sizeStock: { S: 6, M: 10, L: 6, XL: 3 }
+      },
+      {
+        id: "apex_3",
+        name: "Pantalón Sastre Carbón",
+        description: "Pantalón de vestir con pinzas frontales en lana fría gris carbón, tiro medio y ajuste impecable.",
+        category: "PANTALON",
+        price: 115,
+        available: true,
+        image: "app/src/main/res/drawable/img_pants_charcoal_1797088986225.jpg",
+        sizeStock: { "28": 4, "30": 7, "32": 8, "34": 5, "36": 3 }
+      },
+      {
+        id: "apex_4",
+        name: "Pantalón Chino Arena",
+        description: "Chino entallado en gabardina elástica color arena cálido con botón dorado en pretina y acabados premium.",
+        category: "PANTALON",
+        price: 96,
+        available: true,
+        image: "app/src/main/res/drawable/img_pants_sand_1797088986623.jpg",
+        sizeStock: { "28": 5, "30": 8, "32": 6, "34": 4, "36": 2 }
+      }
+    ];
+
+    let products = JSON.parse(localStorage.getItem(STORAGE_KEY) || "null") || structuredClone(DEFAULT_PRODUCTS);
+    let stats = JSON.parse(localStorage.getItem(STATS_KEY) || "null") || { orders: 0, units: 0, revenue: 0 };
+    let bcvRate = null;
+    let bcvUpdatedText = "";
+    let activeCategory = "ALL";
+    let detailProductId = null;
+    let detailQty = 1;
+    let editingId = null;
+    const cardSelectedSize = {};
+
+    function saveState() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(products));
+      localStorage.setItem(STATS_KEY, JSON.stringify(stats));
+    }
+
+    function fmtUsd(val) {
+      return "$" + Number(val || 0).toFixed(2);
+    }
+
+    function fmtVes(val) {
+      return "Bs. " + Number(val || 0).toLocaleString("es-VE", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    }
+
+    function bcvRefText(usd) {
+      if (!bcvRate || bcvRate <= 0) return "Ref. Bs. BCV cargando...";
+      return `Ref. ${fmtVes(usd * bcvRate)} (BCV)`;
+    }
+
+    async function fetchBcvRate() {
+      const bcvText = document.getElementById("bcvRateText");
+      const adminText = document.getElementById("adminBcvText");
+      bcvText.textContent = "Consultando tasa BCV oficial del día...";
+      try {
+        let res = await fetch("https://ve.dolarapi.com/v1/dolares/oficial");
+        if (!res.ok) res = await fetch("https://ve.dolarapi.com/v1/dolares/oficial/ultimo");
+        const data = await res.json();
+        if (data && data.promedio > 0) {
+          bcvRate = Number(data.promedio);
+          bcvUpdatedText = data.fechaActualizacion ? new Date(data.fechaActualizacion).toLocaleDateString("es-VE") : "Hoy";
+          bcvText.textContent = `Tasa BCV del día: ${fmtVes(bcvRate)} / USD`;
+          document.getElementById("bcvSubText").textContent = `Referencia oficial BCV · Actualizada ${bcvUpdatedText}`;
+          adminText.textContent = `Tasa BCV hoy: ${fmtVes(bcvRate)} / USD`;
+        } else {
+          throw new Error("Tasa inválida");
+        }
+      } catch (err) {
+        bcvText.textContent = "No se pudo consultar la tasa BCV";
+        adminText.textContent = "Tasa BCV no disponible";
+      }
+      renderStore();
+      renderAdmin();
+      updateDetailTotal();
+    }
+
+    function switchView(view) {
+      document.getElementById("storeView").classList.toggle("hidden", view !== "store");
+      document.getElementById("adminView").classList.toggle("hidden", view !== "admin");
+      document.getElementById("btnViewStore").classList.toggle("active", view === "store");
+      document.getElementById("btnViewAdmin").classList.toggle("active", view === "admin");
+      if (view === "store") renderStore();
+      else renderAdmin();
+    }
+
+    function setCategory(cat, btn) {
+      activeCategory = cat;
+      document.querySelectorAll(".chip").forEach(c => c.classList.remove("active"));
+      btn.classList.add("active");
+      renderStore();
+    }
+
+    function totalStock(p) {
+      return Object.values(p.sizeStock || {}).reduce((acc, n) => acc + Number(n || 0), 0);
+    }
+
+    function firstAvailableSize(p) {
+      const entries = Object.entries(p.sizeStock || {});
+      const ok = entries.find(([, s]) => s > 0);
+      return ok ? ok[0] : (entries[0] ? entries[0][0] : "");
+    }
+
+    function renderStore() {
+      const grid = document.getElementById("catalogGrid");
+      const q = (document.getElementById("searchInput").value || "").trim().toLowerCase();
+      const filtered = products.filter(p => {
+        const matchCat = activeCategory === "ALL" || p.category === activeCategory;
+        const matchQ = !q || p.name.toLowerCase().includes(q) || p.description.toLowerCase().includes(q);
+        return matchCat && matchQ;
+      });
+
+      const isMobile = window.innerWidth < 600;
+      grid.innerHTML = "";
+
+      filtered.forEach(p => {
+        const stock = totalStock(p);
+        const selSize = cardSelectedSize[p.id] && p.sizeStock[cardSelectedSize[p.id]] !== undefined
+          ? cardSelectedSize[p.id]
+          : firstAvailableSize(p);
+        cardSelectedSize[p.id] = selSize;
+        const selStock = Number(p.sizeStock[selSize] || 0);
+        const canBuy = p.available && selSize && selStock > 0;
+
+        const badgeClass = !p.available || stock <= 0 ? "badge-out" : stock <= 5 ? "badge-low" : "badge-ok";
+        const badgeLabel = !p.available ? "Pausada" : stock <= 0 ? "Agotada" : stock <= 5 ? `Últimas ${stock}` : `Disp. (${stock})`;
+        const catLabel = p.category === "CAMISA" ? "CAMISA" : "PANTALÓN";
+
+        const optionsHtml = Object.entries(p.sizeStock || {}).map(([sz, st]) =>
+          `<option value="${sz}" ${sz === selSize ? "selected" : ""}>Talla ${sz} · ${st > 0 ? st + " disp." : "Agotada"}</option>`
+        ).join("");
+
+        const card = document.createElement("article");
+        card.className = "card";
+
+        if (isMobile) {
+          card.innerHTML = `
+            <div class="card-top-row">
+              <div class="card-media" onclick="openDetailModal('${p.id}')">
+                <img src="${p.image}" alt="${p.name}" />
+                <div class="media-top">
+                  <span class="badge badge-cat">${catLabel}</span>
+                </div>
+              </div>
+              <div class="card-body">
+                <div class="row-between">
+                  <span class="badge ${badgeClass}">${badgeLabel}</span>
+                  <div class="price-usd">${fmtUsd(p.price)}</div>
+                </div>
+                <div class="price-bcv" style="text-align:right;">${bcvRefText(p.price)}</div>
+                <div class="card-title" onclick="openDetailModal('${p.id}')">${p.name}</div>
+                <div class="card-desc">${p.description}</div>
+                <select class="size-select" onchange="onCardSizeChange('${p.id}', this.value)">${optionsHtml}</select>
+              </div>
+            </div>
+            <button class="btn-wa" ${canBuy ? "" : "disabled"} onclick="quickWhatsAppOrder('${p.id}')">
+              ${!p.available ? "Prenda pausada" : selStock <= 0 ? "Talla agotada" : "Solicitar por WhatsApp"}
+            </button>
+          `;
+        } else {
+          card.innerHTML = `
+            <div class="card-media" onclick="openDetailModal('${p.id}')">
+              <img src="${p.image}" alt="${p.name}" />
+              <div class="media-top">
+                <span class="badge badge-cat">${catLabel}</span>
+                <span class="badge ${badgeClass}">${badgeLabel}</span>
+              </div>
+            </div>
+            <div class="card-body">
+              <div class="card-head">
+                <div>
+                  <div class="card-title" onclick="openDetailModal('${p.id}')">${p.name}</div>
+                  <div class="card-desc">${p.description}</div>
+                </div>
+                <div class="price-col">
+                  <div class="price-usd">${fmtUsd(p.price)}</div>
+                  <div class="price-bcv">${bcvRefText(p.price)}</div>
+                </div>
+              </div>
+              <select class="size-select" onchange="onCardSizeChange('${p.id}', this.value)">${optionsHtml}</select>
+              <button class="btn-wa" ${canBuy ? "" : "disabled"} onclick="quickWhatsAppOrder('${p.id}')">
+                ${!p.available ? "Prenda pausada" : selStock <= 0 ? "Talla agotada" : "Solicitar por WhatsApp"}
+              </button>
+            </div>
+          `;
+        }
+        grid.appendChild(card);
+      });
+    }
+
+    function onCardSizeChange(id, size) {
+      cardSelectedSize[id] = size;
+      renderStore();
+    }
+
+    function launchWhatsApp(product, size, qty, name, phone, addr) {
+      const totalUsd = product.price * qty;
+      const bcvLine = bcvRate > 0 ? `\n• Referencia Bs. (BCV): ${fmtVes(totalUsd * bcvRate)} (Tasa: ${fmtVes(bcvRate)})` : "";
+      const datos = [
+        `• Nombre: ${name || "Cliente Apex Moda"}`,
+        phone ? `• Teléfono: ${phone}` : "",
+        addr ? `• Dirección / Envío: ${addr}` : ""
+      ].filter(Boolean).join("\n");
+
+      const msg = `¡Hola Apex Moda! Quiero solicitar esta prenda:\n\n*Prenda:* ${product.name}\n*Categoría:* ${product.category === "CAMISA" ? "Camisa" : "Pantalón"}\n*Talla:* ${size}\n*Cantidad:* ${qty}\n*Precio unitario:* ${fmtUsd(product.price)}\n*Monto total:* ${fmtUsd(totalUsd)}${bcvLine}\n\n*Datos del cliente:*\n${datos}`;
+
+      stats.orders += 1;
+      stats.units += qty;
+      stats.revenue += totalUsd;
+      saveState();
+
+      window.open(`https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(msg)}`, "_blank");
+    }
+
+    function quickWhatsAppOrder(id) {
+      const p = products.find(x => x.id === id);
+      if (!p) return;
+      const size = cardSelectedSize[id] || firstAvailableSize(p);
+      const name = document.getElementById("custName").value.trim();
+      const phone = document.getElementById("custPhone").value.trim();
+      const addr = document.getElementById("custAddr").value.trim();
+      launchWhatsApp(p, size, 1, name, phone, addr);
+    }
+
+    function openDetailModal(id) {
+      const p = products.find(x => x.id === id);
+      if (!p) return;
+      detailProductId = id;
+      detailQty = 1;
+      document.getElementById("detailCat").textContent = p.category === "CAMISA" ? "CAMISA" : "PANTALÓN";
+      document.getElementById("detailImg").src = p.image;
+      document.getElementById("detailTitle").textContent = p.name;
+      document.getElementById("detailDesc").textContent = p.description;
+      document.getElementById("detailPriceUsd").textContent = fmtUsd(p.price);
+      document.getElementById("detailPriceBcv").textContent = bcvRefText(p.price);
+      document.getElementById("detailQty").textContent = "1";
+
+      const sel = document.getElementById("detailSizeSelect");
+      const currentSize = cardSelectedSize[id] || firstAvailableSize(p);
+      sel.innerHTML = Object.entries(p.sizeStock || {}).map(([sz, st]) =>
+        `<option value="${sz}" ${sz === currentSize ? "selected" : ""}>Talla ${sz} · ${st > 0 ? st + " disp." : "Agotada"}</option>`
+      ).join("");
+
+      updateDetailTotal();
+      document.getElementById("detailModal").classList.add("open");
+    }
+
+    function closeDetailModal() {
+      document.getElementById("detailModal").classList.remove("open");
+    }
+
+    function changeDetailQty(delta) {
+      const p = products.find(x => x.id === detailProductId);
+      if (!p) return;
+      const size = document.getElementById("detailSizeSelect").value;
+      const maxStock = Math.max(1, Number(p.sizeStock[size] || 1));
+      detailQty = Math.min(maxStock, Math.max(1, detailQty + delta));
+      document.getElementById("detailQty").textContent = String(detailQty);
+      updateDetailTotal();
+    }
+
+    function updateDetailTotal() {
+      if (!detailProductId) return;
+      const p = products.find(x => x.id === detailProductId);
+      if (!p) return;
+      const size = document.getElementById("detailSizeSelect").value;
+      const stock = Number(p.sizeStock[size] || 0);
+      const canBuy = p.available && stock > 0;
+      const total = p.price * detailQty;
+      document.getElementById("detailTotalUsd").textContent = fmtUsd(total);
+      document.getElementById("detailTotalBcv").textContent = bcvRefText(total);
+      const btn = document.getElementById("detailWaBtn");
+      btn.disabled = !canBuy;
+      btn.textContent = canBuy ? `Solicitar por WhatsApp · ${fmtUsd(total)}` : (!p.available ? "Prenda pausada" : "Talla agotada");
+    }
+
+    function submitDetailWhatsApp() {
+      const p = products.find(x => x.id === detailProductId);
+      if (!p) return;
+      const size = document.getElementById("detailSizeSelect").value;
+      const name = document.getElementById("custName").value.trim();
+      const phone = document.getElementById("custPhone").value.trim();
+      const addr = document.getElementById("custAddr").value.trim();
+      closeDetailModal();
+      launchWhatsApp(p, size, detailQty, name, phone, addr);
+    }
+
+    function renderAdmin() {
+      const totalUnitsInv = products.reduce((a, p) => a + totalStock(p), 0);
+      document.getElementById("kpiGrid").innerHTML = `
+        <div class="kpi-card"><div class="kpi-label">Ingresos Estimados</div><div class="kpi-value">${fmtUsd(stats.revenue)}</div></div>
+        <div class="kpi-card"><div class="kpi-label">Prendas Solicitadas</div><div class="kpi-value">${stats.units}</div></div>
+        <div class="kpi-card"><div class="kpi-label">Solicitudes WhatsApp</div><div class="kpi-value">${stats.orders}</div></div>
+        <div class="kpi-card"><div class="kpi-label">Stock Disponible</div><div class="kpi-value">${totalUnitsInv} und.</div></div>
+      `;
+
+      const adminGrid = document.getElementById("adminGrid");
+      adminGrid.innerHTML = "";
+      products.forEach(p => {
+        const sizesHtml = Object.entries(p.sizeStock || {}).map(([s, q]) => `<span class="size-pill">${s}: ${q}</span>`).join("");
+        const el = document.createElement("div");
+        el.className = "kpi-card";
+        el.innerHTML = `
+          <div class="row-between">
+            <div>
+              <div style="font-size:12px; color:var(--gold); font-weight:700;">${p.category} · ${fmtUsd(p.price)}</div>
+              <div class="price-bcv" style="text-align:left;">${bcvRefText(p.price)}</div>
+            </div>
+            <label style="font-size:12px; color:var(--muted); display:flex; align-items:center; gap:6px; cursor:pointer;">
+              <input type="checkbox" ${p.available ? "checked" : ""} onchange="toggleAdminAvail('${p.id}')" />
+              ${p.available ? "Disponible" : "Pausada"}
+            </label>
+          </div>
+          <div style="font-size:17px; font-weight:700;">${p.name}</div>
+          <div>${sizesHtml}</div>
+          <div class="row-between" style="margin-top:8px;">
+            <button class="btn-outline" onclick="openAdminEditor('${p.id}')">Editar precio / tallas</button>
+            <button class="btn-danger" onclick="deleteAdminProduct('${p.id}')">Eliminar</button>
+          </div>
+        `;
+        adminGrid.appendChild(el);
+      });
+    }
+
+    function toggleAdminAvail(id) {
+      const p = products.find(x => x.id === id);
+      if (p) { p.available = !p.available; saveState(); renderAdmin(); }
+    }
+
+    function deleteAdminProduct(id) {
+      products = products.filter(x => x.id !== id);
+      saveState();
+      renderAdmin();
+    }
+
+    function openAdminEditor(id) {
+      editingId = id;
+      const p = products.find(x => x.id === id);
+      document.getElementById("editorTitle").textContent = p ? "Editar Prenda" : "Agregar Prenda";
+      document.getElementById("edCat").value = p ? p.category : "CAMISA";
+      document.getElementById("edName").value = p ? p.name : "";
+      document.getElementById("edDesc").value = p ? p.description : "";
+      document.getElementById("edPrice").value = p ? p.price : 85;
+      document.getElementById("edImg").value = p ? p.image : "app/src/main/res/drawable/img_shirt_obsidian_1797088985683.jpg";
+      document.getElementById("edSizes").value = p
+        ? Object.entries(p.sizeStock).map(([k, v]) => `${k}:${v}`).join(", ")
+        : "S:5, M:8, L:6, XL:4";
+      document.getElementById("edAvail").checked = p ? p.available : true;
+      updateEditorBcvHint();
+      document.getElementById("adminEditorModal").classList.add("open");
+    }
+
+    function closeAdminEditor() {
+      document.getElementById("adminEditorModal").classList.remove("open");
+    }
+
+    function updateEditorBcvHint() {
+      const val = Number(document.getElementById("edPrice").value || 0);
+      document.getElementById("edBcvHint").textContent = bcvRefText(val);
+    }
+
+    function saveAdminProduct() {
+      const name = document.getElementById("edName").value.trim();
+      const price = Number(document.getElementById("edPrice").value);
+      if (!name || isNaN(price) || price < 0) return alert("Ingresa un nombre y precio válido.");
+
+      const sizeStock = {};
+      document.getElementById("edSizes").value.split(",").forEach(part => {
+        const [k, v] = part.split(":").map(x => x && x.trim());
+        if (k) sizeStock[k.toUpperCase()] = Math.max(0, Number(v || 0));
+      });
+      if (Object.keys(sizeStock).length === 0) return alert("Agrega al menos una talla (ej. M:5).");
+
+      const payload = {
+        id: editingId || ("apex_" + Date.now()),
+        name,
+        description: document.getElementById("edDesc").value.trim(),
+        category: document.getElementById("edCat").value,
+        price,
+        available: document.getElementById("edAvail").checked,
+        image: document.getElementById("edImg").value.trim() || "app/src/main/res/drawable/img_shirt_obsidian_1797088985683.jpg",
+        sizeStock
+      };
+
+      if (editingId) {
+        products = products.map(x => x.id === editingId ? payload : x);
+      } else {
+        products.unshift(payload);
+      }
+      saveState();
+      closeAdminEditor();
+      renderAdmin();
+      renderStore();
+    }
+
+    window.addEventListener("resize", () => renderStore());
+    renderStore();
+    fetchBcvRate();
+  </script>
+</body>
+</html>

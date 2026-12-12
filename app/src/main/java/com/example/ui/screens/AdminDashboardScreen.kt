@@ -11,6 +11,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -23,7 +24,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
@@ -125,16 +125,14 @@ fun AdminDashboardScreen(
   var productPendingDelete by remember { mutableStateOf<Product?>(null) }
   var productPendingQuickPrice by remember { mutableStateOf<Product?>(null) }
 
-  Box(
-    modifier = modifier.fillMaxSize(),
-    contentAlignment = Alignment.TopCenter,
-  ) {
+  BoxWithConstraints(modifier = modifier.fillMaxSize()) {
+    val isWideScreen = maxWidth >= 720.dp
+    val horizontalPad = if (isWideScreen) 20.dp else 12.dp
+
     LazyColumn(
-      contentPadding = PaddingValues(16.dp),
-      verticalArrangement = Arrangement.spacedBy(14.dp),
-      modifier = Modifier
-        .fillMaxSize()
-        .widthIn(max = 840.dp),
+      contentPadding = PaddingValues(horizontal = horizontalPad, vertical = 12.dp),
+      verticalArrangement = Arrangement.spacedBy(12.dp),
+      modifier = Modifier.fillMaxSize(),
     ) {
       item {
         Row(
@@ -196,7 +194,10 @@ fun AdminDashboardScreen(
 
       if (adminTabIndex == 0) {
         item {
-          LiveStatsOverviewSection(stats = salesStats)
+          LiveStatsOverviewSection(
+            stats = salesStats,
+            singleRowKpis = isWideScreen,
+          )
         }
         item {
           Text(
@@ -295,6 +296,33 @@ fun AdminDashboardScreen(
                   modifier = Modifier.fillMaxWidth(),
                 ) {
                   Text("Cargar Catálogo Inicial de Camisas y Pantalones")
+                }
+              }
+            } else if (isWideScreen) {
+              val rows = productsState.data.chunked(2)
+              items(rows, key = { pair -> pair.joinToString("_") { it.id } }) { pair ->
+                Row(
+                  modifier = Modifier.fillMaxWidth(),
+                  horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                  pair.forEach { product ->
+                    Box(modifier = Modifier.weight(1f)) {
+                      AdminProductManageCard(
+                        product = product,
+                        bcvRateState = bcvRateState,
+                        onToggleAvailability = { onToggleAvailability(product) },
+                        onQuickEditPrice = { productPendingQuickPrice = product },
+                        onEdit = {
+                          editingProduct = product
+                          showEditor = true
+                        },
+                        onDelete = { productPendingDelete = product },
+                      )
+                    }
+                  }
+                  if (pair.size == 1) {
+                    Spacer(Modifier.weight(1f))
+                  }
                 }
               }
             } else {
@@ -540,42 +568,78 @@ private fun LivePulseBadge() {
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun LiveStatsOverviewSection(stats: SalesStats) {
+private fun LiveStatsOverviewSection(
+  stats: SalesStats,
+  singleRowKpis: Boolean,
+) {
   Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-    Row(
-      modifier = Modifier.fillMaxWidth(),
-      horizontalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-      StatKpiCard(
-        title = "Ingresos Totales",
-        value = formatUsd(stats.totalRevenue),
-        icon = Icons.Filled.AttachMoney,
-        modifier = Modifier.weight(1f),
-      )
-      StatKpiCard(
-        title = "Prendas Vendidas",
-        value = "${stats.totalUnitsSold}",
-        icon = Icons.Filled.ShoppingBag,
-        modifier = Modifier.weight(1f),
-      )
-    }
-    Row(
-      modifier = Modifier.fillMaxWidth(),
-      horizontalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-      StatKpiCard(
-        title = "Pedidos",
-        value = "${stats.totalOrders}",
-        icon = Icons.Filled.Receipt,
-        modifier = Modifier.weight(1f),
-      )
-      StatKpiCard(
-        title = "Stock Disponible",
-        value = "${stats.totalInventoryUnits} und.",
-        icon = Icons.Filled.Inventory2,
-        subtitle = if (stats.outOfStockCount > 0) "${stats.outOfStockCount} agotadas/pausadas" else "Todo activo",
-        modifier = Modifier.weight(1f),
-      )
+    if (singleRowKpis) {
+      Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+      ) {
+        StatKpiCard(
+          title = "Ingresos Totales",
+          value = formatUsd(stats.totalRevenue),
+          icon = Icons.Filled.AttachMoney,
+          modifier = Modifier.weight(1f),
+        )
+        StatKpiCard(
+          title = "Prendas Vendidas",
+          value = "${stats.totalUnitsSold}",
+          icon = Icons.Filled.ShoppingBag,
+          modifier = Modifier.weight(1f),
+        )
+        StatKpiCard(
+          title = "Pedidos",
+          value = "${stats.totalOrders}",
+          icon = Icons.Filled.Receipt,
+          modifier = Modifier.weight(1f),
+        )
+        StatKpiCard(
+          title = "Stock Disponible",
+          value = "${stats.totalInventoryUnits} und.",
+          icon = Icons.Filled.Inventory2,
+          subtitle = if (stats.outOfStockCount > 0) "${stats.outOfStockCount} agotadas/pausadas" else "Todo activo",
+          modifier = Modifier.weight(1f),
+        )
+      }
+    } else {
+      Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+      ) {
+        StatKpiCard(
+          title = "Ingresos Totales",
+          value = formatUsd(stats.totalRevenue),
+          icon = Icons.Filled.AttachMoney,
+          modifier = Modifier.weight(1f),
+        )
+        StatKpiCard(
+          title = "Prendas Vendidas",
+          value = "${stats.totalUnitsSold}",
+          icon = Icons.Filled.ShoppingBag,
+          modifier = Modifier.weight(1f),
+        )
+      }
+      Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+      ) {
+        StatKpiCard(
+          title = "Pedidos",
+          value = "${stats.totalOrders}",
+          icon = Icons.Filled.Receipt,
+          modifier = Modifier.weight(1f),
+        )
+        StatKpiCard(
+          title = "Stock Disponible",
+          value = "${stats.totalInventoryUnits} und.",
+          icon = Icons.Filled.Inventory2,
+          subtitle = if (stats.outOfStockCount > 0) "${stats.outOfStockCount} agotadas/pausadas" else "Todo activo",
+          modifier = Modifier.weight(1f),
+        )
+      }
     }
 
     // Category Breakdown Bar: Camisas vs Pantalones
