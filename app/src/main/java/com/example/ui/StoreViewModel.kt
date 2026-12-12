@@ -211,6 +211,7 @@ class StoreViewModel(
     product: Product,
     size: String,
     quantity: Int = 1,
+    embroideryOption: String? = null,
   ) {
     if (!product.available) {
       _snackbarMessage.value = "Este producto no está disponible en este momento."
@@ -230,6 +231,7 @@ class StoreViewModel(
       quantity = safeQty,
       bcvRateState = _bcvRateState.value,
       categories = categories.value,
+      embroideryOption = embroideryOption,
     )
 
     val launched = WhatsAppOrderHelper.openWhatsApp(context, message)
@@ -241,7 +243,14 @@ class StoreViewModel(
     _selectedProduct.value = null
     viewModelScope.launch {
       repository.placeOrder(
-        cartItems = listOf(CartItem(product = product, size = size, quantity = safeQty)),
+        cartItems = listOf(
+          CartItem(
+            product = product,
+            size = size,
+            quantity = safeQty,
+            embroideryOption = embroideryOption,
+          )
+        ),
         customerName = activeName,
         customerEmail = accountEmail,
       )
@@ -349,6 +358,34 @@ class StoreViewModel(
         "Pedido actualizado a ${status.displayName}."
       } else {
         result.exceptionOrNull()?.localizedMessage ?: "Error al actualizar pedido."
+      }
+    }
+  }
+
+  fun deleteOrder(orderId: String) {
+    if (_isSavingAdmin.value) return
+    viewModelScope.launch {
+      _isSavingAdmin.value = true
+      val result = repository.deleteOrder(orderId)
+      _isSavingAdmin.value = false
+      _snackbarMessage.value = if (result.isSuccess) {
+        "Solicitud eliminada."
+      } else {
+        result.exceptionOrNull()?.localizedMessage ?: "No se pudo eliminar la solicitud."
+      }
+    }
+  }
+
+  fun resetAllSalesData() {
+    if (_isSavingAdmin.value) return
+    viewModelScope.launch {
+      _isSavingAdmin.value = true
+      val result = repository.resetAllSalesData()
+      _isSavingAdmin.value = false
+      _snackbarMessage.value = if (result.isSuccess) {
+        "Ingresos, solicitudes y estadísticas restablecidos en cero."
+      } else {
+        result.exceptionOrNull()?.localizedMessage ?: "No se pudieron restablecer los datos."
       }
     }
   }

@@ -10,6 +10,7 @@ import com.example.data.model.OrderStatus
 import com.example.data.model.Product
 import com.example.data.model.StoreCategory
 import com.example.data.model.StudioPhotoPreset
+import com.example.data.model.calculateOrderPrice
 import com.example.data.model.categoryEnum
 import com.example.data.model.normalizeCategoryCode
 import com.example.data.model.suggestDefaultSizesForCategory
@@ -485,6 +486,58 @@ class StoreRepository(
     }
   }
 
+  suspend fun deleteOrder(orderId: String): Result<Unit> {
+    val path = "orders/$orderId"
+    return try {
+      requireUserId()
+      require(orderId.isNotBlank()) { "ID de solicitud inválido." }
+      db.collection("orders").document(orderId).delete().await()
+      Result.success(Unit)
+    } catch (e: CancellationException) {
+      throw e
+    } catch (e: Exception) {
+      handleFirestoreError(e, OperationType.DELETE, path)
+      Result.failure(e)
+    }
+  }
+
+  suspend fun resetAllSalesData(): Result<Unit> {
+    return try {
+      requireUserId()
+      val ordersSnap = db.collection("orders").get().await()
+      val productsSnap = db.collection("products").get().await()
+
+      val ops = mutableListOf<(com.google.firebase.firestore.WriteBatch) -> Unit>()
+      ordersSnap.documents.forEach { doc ->
+        ops += { batch -> batch.delete(doc.reference) }
+      }
+      productsSnap.documents.forEach { doc ->
+        ops += { batch ->
+          batch.update(
+            doc.reference,
+            mapOf(
+              "totalSold" to 0L,
+              "revenueGenerated" to 0.0,
+              "updatedAt" to FieldValue.serverTimestamp(),
+            )
+          )
+        }
+      }
+
+      ops.chunked(450).forEach { chunk ->
+        val batch = db.batch()
+        chunk.forEach { applyOp -> applyOp(batch) }
+        batch.commit().await()
+      }
+      Result.success(Unit)
+    } catch (e: CancellationException) {
+      throw e
+    } catch (e: Exception) {
+      handleFirestoreError(e, OperationType.WRITE, "orders")
+      Result.failure(e)
+    }
+  }
+
   suspend fun placeOrder(
     cartItems: List<CartItem>,
     customerName: String,
@@ -524,6 +577,7 @@ class StoreRepository(
 
           val mutableSizes = freshProduct.sizeStock.toMutableMap()
           var unitsForProduct = 0L
+          var revenueForProduct = 0.0
           val catUpper = freshProduct.category.trim().uppercase().ifEmpty { GarmentCategory.CAMISA.code }
           distinctCategories += catUpper
 
@@ -536,8 +590,9 @@ class StoreRepository(
             }
             mutableSizes[cartItem.size] = currentStock - cartItem.quantity
             unitsForProduct += cartItem.quantity
-            val linePrice = freshProduct.price * cartItem.quantity
+            val linePrice = calculateOrderPrice(freshProduct.price, cartItem.quantity).finalTotalUsd
             computedTotalAmount += linePrice
+            revenueForProduct += linePrice
 
             if (catUpper == GarmentCategory.CAMISA.code) {
               shirtsCount += cartItem.quantity
@@ -547,13 +602,13 @@ class StoreRepository(
               pantsRevenue += linePrice
             }
 
-            summaryParts += "${freshProduct.name} (${cartItem.size}) x${cartItem.quantity}"
+            val extra = cartItem.embroideryOption?.takeIf { it.isNotBlank() }?.let { ", $it" } ?: ""
+            summaryParts += "${freshProduct.name} (${cartItem.size}$extra) x${cartItem.quantity}"
             if (sizeTags.size < 20) {
               sizeTags += cartItem.size
             }
           }
 
-          val revenueForProduct = freshProduct.price * unitsForProduct
           transaction.update(
             productRef,
             mapOf(

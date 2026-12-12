@@ -95,6 +95,49 @@ fun resolveCategoryLabel(
     .ifBlank { "Producto" }
 }
 
+fun isCapCategory(
+  categoryCode: String,
+  categories: List<StoreCategory> = DEFAULT_STORE_CATEGORIES,
+  productName: String = "",
+): Boolean {
+  val label = resolveCategoryLabel(categoryCode, categories, singular = false)
+  val hay = "$categoryCode $label $productName".lowercase()
+  return hay.contains("gorr") || hay.contains("cachucha") || hay.contains("visera")
+}
+
+val CAP_EMBROIDERY_OPTIONS = listOf(
+  "1 bordado",
+  "2 bordados",
+  "3 bordados",
+  "4 bordados",
+  "5 bordados",
+  "Sin bordado",
+)
+
+const val BULK_DISCOUNT_MIN_QTY = 6
+const val BULK_DISCOUNT_RATE = 0.10
+
+data class PriceCalculation(
+  val subtotalUsd: Double,
+  val discountUsd: Double,
+  val finalTotalUsd: Double,
+  val hasBulkDiscount: Boolean,
+)
+
+fun calculateOrderPrice(unitPrice: Double, quantity: Int): PriceCalculation {
+  val safeQty = quantity.coerceAtLeast(1)
+  val subtotal = unitPrice * safeQty
+  val hasDiscount = safeQty >= BULK_DISCOUNT_MIN_QTY
+  val discount = if (hasDiscount) subtotal * BULK_DISCOUNT_RATE else 0.0
+  val finalTotal = (subtotal - discount).coerceAtLeast(0.0)
+  return PriceCalculation(
+    subtotalUsd = subtotal,
+    discountUsd = discount,
+    finalTotalUsd = finalTotal,
+    hasBulkDiscount = hasDiscount,
+  )
+}
+
 enum class OrderStatus(val code: String, val displayName: String) {
   COMPLETADO("COMPLETADO", "Completado"),
   EN_CAMINO("EN_CAMINO", "En camino"),
@@ -158,8 +201,9 @@ data class CartItem(
   val product: Product,
   val size: String,
   val quantity: Int,
+  val embroideryOption: String? = null,
 ) {
-  val lineTotal: Double get() = product.price * quantity
+  val lineTotal: Double get() = calculateOrderPrice(product.price, quantity).finalTotalUsd
 }
 
 data class SalesStats(

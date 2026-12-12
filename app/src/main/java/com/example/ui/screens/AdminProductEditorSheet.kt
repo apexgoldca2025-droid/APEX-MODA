@@ -159,7 +159,8 @@ fun AdminProductEditorSheet(
               if (!isEditing) {
                 sizeStockMap.clear()
                 val sizes = cat.defaultSizes.ifEmpty { suggestDefaultSizesForCategory(cat.displayName) }
-                sizes.forEach { sizeStockMap[it] = 6L }
+                val defaultQty = if (cat.code.contains("GORR", ignoreCase = true) || cat.displayName.contains("gorr", ignoreCase = true)) 12L else 6L
+                sizes.forEach { sizeStockMap[it] = defaultQty }
                 imageKey = if (cat.code.equals(GarmentCategory.PANTALON.code, ignoreCase = true)) {
                   StudioPhotoPreset.PANTS_CHARCOAL.key
                 } else {

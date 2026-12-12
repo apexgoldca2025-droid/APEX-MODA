@@ -7,6 +7,7 @@ import android.net.Uri
 import com.example.data.model.DEFAULT_STORE_CATEGORIES
 import com.example.data.model.Product
 import com.example.data.model.StoreCategory
+import com.example.data.model.calculateOrderPrice
 import com.example.data.model.resolveCategoryLabel
 import com.example.ui.components.formatBcvRate
 import com.example.ui.components.formatUsd
@@ -23,11 +24,20 @@ object WhatsAppOrderHelper {
     quantity: Int,
     bcvRateState: BcvRateState,
     categories: List<StoreCategory> = DEFAULT_STORE_CATEGORIES,
+    embroideryOption: String? = null,
   ): String {
-    val totalUsd = product.price * quantity
+    val calc = calculateOrderPrice(product.price, quantity)
     val categoryLabel = resolveCategoryLabel(product.category, categories, singular = true)
+    val embroideryLine = embroideryOption?.takeIf { it.isNotBlank() }?.let {
+      "\n*Bordado:* $it"
+    } ?: ""
+    val discountLine = if (calc.hasBulkDiscount) {
+      "\n*Subtotal:* ${formatUsd(calc.subtotalUsd)}\n*Descuento (10% por 6+ und.):* -${formatUsd(calc.discountUsd)}"
+    } else {
+      ""
+    }
     val bcvLine = bcvRateState.rate?.takeIf { it > 0.0 }?.let { rate ->
-      "\n• Referencia Bs. (BCV): ${formatVes(totalUsd, rate)} (Tasa: ${formatBcvRate(rate)})"
+      "\n• Referencia Bs. (BCV): ${formatVes(calc.finalTotalUsd, rate)} (Tasa: ${formatBcvRate(rate)})"
     } ?: ""
 
     return """
@@ -35,10 +45,10 @@ object WhatsAppOrderHelper {
 
       *Producto:* ${product.name}
       *Categoría:* $categoryLabel
-      *Talla:* $size
+      *Talla:* $size$embroideryLine
       *Cantidad:* $quantity
-      *Precio unitario:* ${formatUsd(product.price)}
-      *Monto total:* ${formatUsd(totalUsd)}$bcvLine
+      *Precio unitario:* ${formatUsd(product.price)}$discountLine
+      *Monto total:* ${formatUsd(calc.finalTotalUsd)}$bcvLine
     """.trimIndent()
   }
 

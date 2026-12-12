@@ -2,7 +2,10 @@ package com.example.ui.components
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -10,7 +13,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.Straighten
+import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExposedDropdownMenuBox
@@ -29,33 +34,36 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import com.example.R
 import com.example.data.BcvRateState
+import com.example.data.model.CAP_EMBROIDERY_OPTIONS
+import com.example.data.model.PriceCalculation
 import com.example.data.model.StudioPhotoPreset
+import com.example.ui.theme.BcvBannerBorder
 import com.example.ui.theme.CoralSoldOut
 import com.example.ui.theme.EmeraldAvailable
 import com.example.ui.theme.MarbleBackground
-import com.example.ui.theme.MarbleBorder
 import com.example.ui.theme.MarbleVeinLight
 import com.example.ui.theme.MarbleVeinSlate
-import com.example.ui.theme.OnyxBlack
 import com.example.ui.theme.PriceBcvYellow
+import com.example.ui.theme.PriceSolidBoxBg
+import com.example.ui.theme.PriceUsdOnSolidGreen
 import java.text.DecimalFormat
 import java.text.DecimalFormatSymbols
 import java.text.NumberFormat
@@ -198,65 +206,160 @@ fun BcvPriceReferenceText(
   }
   Surface(
     shape = RoundedCornerShape(6.dp),
-    color = Color.Transparent,
-    border = BorderStroke(1.dp, MarbleBorder),
-    modifier = modifier
-      .clip(RoundedCornerShape(6.dp))
-      .drawBehind {
-        drawRect(
-          brush = Brush.linearGradient(
-            colors = listOf(
-              Color(0xFFEDF0F4),
-              Color(0xFFD5DCE4),
-              Color(0xFFE5E7EB),
-            ),
-            start = Offset.Zero,
-            end = Offset(size.width, size.height),
-          )
-        )
-        val vein = Path().apply {
-          moveTo(0f, size.height * 0.72f)
-          cubicTo(
-            size.width * 0.35f, size.height * 0.28f,
-            size.width * 0.65f, size.height * 0.85f,
-            size.width, size.height * 0.30f,
-          )
-        }
-        drawPath(
-          path = vein,
-          color = MarbleVeinSlate.copy(alpha = 0.42f),
-          style = Stroke(width = 1.5.dp.toPx(), cap = StrokeCap.Round),
-        )
-        val lightVein = Path().apply {
-          moveTo(0f, size.height * 0.25f)
-          cubicTo(
-            size.width * 0.4f, size.height * 0.55f,
-            size.width * 0.7f, size.height * 0.15f,
-            size.width, size.height * 0.65f,
-          )
-        }
-        drawPath(
-          path = lightVein,
-          color = MarbleVeinLight.copy(alpha = 0.85f),
-          style = Stroke(width = 1.8.dp.toPx(), cap = StrokeCap.Round),
-        )
-      },
+    color = PriceSolidBoxBg,
+    border = BorderStroke(1.dp, BcvBannerBorder.copy(alpha = 0.7f)),
+    modifier = modifier,
   ) {
     Text(
       text = text,
-      style = MaterialTheme.typography.labelSmall.copy(
-        shadow = Shadow(
-          color = OnyxBlack.copy(alpha = 0.85f),
-          offset = Offset(1f, 1.5f),
-          blurRadius = 3f,
-        ),
-      ),
+      style = MaterialTheme.typography.labelSmall,
       fontWeight = FontWeight.Bold,
       color = PriceBcvYellow,
       maxLines = 1,
       overflow = TextOverflow.Ellipsis,
       modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
     )
+  }
+}
+
+@Composable
+fun UnifiedPriceBox(
+  priceCalculation: PriceCalculation,
+  bcvRateState: BcvRateState,
+  modifier: Modifier = Modifier,
+  horizontalAlignment: Alignment.Horizontal = Alignment.End,
+) {
+  val rate = bcvRateState.rate
+  val bcvText = when {
+    rate != null && rate > 0.0 -> "Ref. ${formatVes(priceCalculation.finalTotalUsd, rate)} (BCV)"
+    bcvRateState.isLoading -> "Calculando Bs. BCV..."
+    else -> "Ref. BCV no disponible"
+  }
+
+  Surface(
+    shape = RoundedCornerShape(10.dp),
+    color = PriceSolidBoxBg,
+    border = BorderStroke(1.dp, BcvBannerBorder.copy(alpha = 0.75f)),
+    modifier = modifier,
+  ) {
+    Column(
+      modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+      horizontalAlignment = horizontalAlignment,
+      verticalArrangement = Arrangement.spacedBy(2.dp),
+    ) {
+      Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+      ) {
+        if (priceCalculation.hasBulkDiscount) {
+          Surface(
+            shape = RoundedCornerShape(4.dp),
+            color = PriceUsdOnSolidGreen.copy(alpha = 0.2f),
+          ) {
+            Text(
+              text = "-10%",
+              fontSize = 10.sp,
+              fontWeight = FontWeight.Bold,
+              color = PriceUsdOnSolidGreen,
+              modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp),
+            )
+          }
+          Text(
+            text = formatUsd(priceCalculation.subtotalUsd),
+            fontSize = 12.sp,
+            textDecoration = TextDecoration.LineThrough,
+            color = Color.White.copy(alpha = 0.72f),
+            maxLines = 1,
+          )
+        }
+        Text(
+          text = formatUsd(priceCalculation.finalTotalUsd),
+          fontSize = 23.sp,
+          fontWeight = FontWeight.Bold,
+          color = PriceUsdOnSolidGreen,
+          maxLines = 1,
+        )
+      }
+      Text(
+        text = bcvText,
+        fontSize = 12.sp,
+        fontWeight = FontWeight.Bold,
+        color = PriceBcvYellow,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+      )
+    }
+  }
+}
+
+@Composable
+fun CompactEmbroiderySelector(
+  selectedOption: String,
+  onOptionSelected: (String) -> Unit,
+  enabled: Boolean = true,
+  modifier: Modifier = Modifier,
+  testTag: String = "embroidery_selector",
+) {
+  var expanded by remember { mutableStateOf(false) }
+
+  Box(modifier = modifier) {
+    Surface(
+      shape = RoundedCornerShape(8.dp),
+      color = MaterialTheme.colorScheme.surfaceVariant,
+      border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.55f)),
+      modifier = Modifier
+        .heightIn(min = 38.dp)
+        .clickable(enabled = enabled) { expanded = true }
+        .testTag(testTag),
+    ) {
+      Row(
+        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween,
+      ) {
+        Text(
+          text = "Bordados: $selectedOption",
+          fontSize = 12.sp,
+          fontWeight = FontWeight.Bold,
+          color = MaterialTheme.colorScheme.onSurface,
+          maxLines = 1,
+          overflow = TextOverflow.Ellipsis,
+        )
+        Icon(
+          imageVector = Icons.Filled.ArrowDropDown,
+          contentDescription = "Elegir cantidad de bordados",
+          tint = MaterialTheme.colorScheme.primary,
+          modifier = Modifier.size(18.dp),
+        )
+      }
+    }
+
+    DropdownMenu(
+      expanded = expanded,
+      onDismissRequest = { expanded = false },
+      containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+    ) {
+      CAP_EMBROIDERY_OPTIONS.forEach { option ->
+        DropdownMenuItem(
+          text = {
+            Text(
+              text = option,
+              fontSize = 13.sp,
+              fontWeight = if (option == selectedOption) FontWeight.Bold else FontWeight.Normal,
+              color = if (option == selectedOption) {
+                MaterialTheme.colorScheme.primary
+              } else {
+                MaterialTheme.colorScheme.onSurface
+              },
+            )
+          },
+          onClick = {
+            onOptionSelected(option)
+            expanded = false
+          },
+        )
+      }
+    }
   }
 }
 

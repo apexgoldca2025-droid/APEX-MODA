@@ -282,8 +282,8 @@ private fun AuthenticatedStoreShell(
             onSelectCategory = viewModel::setCategoryFilter,
             onSearchQueryChange = viewModel::setSearchQuery,
             onOpenProductPhoto = viewModel::openProductDetail,
-            onRequestViaWhatsApp = { product, size, qty ->
-              viewModel.orderSingleViaWhatsApp(context, product, size, qty)
+            onRequestViaWhatsApp = { product, size, qty, embroidery ->
+              viewModel.orderSingleViaWhatsApp(context, product, size, qty, embroidery)
             },
             onSeedCatalog = viewModel::seedSampleCatalog,
             onRefreshBcvRate = viewModel::refreshBcvRate,
@@ -302,6 +302,8 @@ private fun AuthenticatedStoreShell(
             onToggleAvailability = viewModel::toggleAvailability,
             onDeleteProduct = viewModel::deleteProduct,
             onUpdateOrderStatus = viewModel::updateOrderStatus,
+            onDeleteOrder = viewModel::deleteOrder,
+            onResetSalesData = viewModel::resetAllSalesData,
             onSeedCatalog = viewModel::seedSampleCatalog,
             onRefreshBcvRate = viewModel::refreshBcvRate,
           )

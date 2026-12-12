@@ -128,6 +128,8 @@ fun AdminDashboardScreen(
   onToggleAvailability: (Product) -> Unit,
   onDeleteProduct: (Product) -> Unit,
   onUpdateOrderStatus: (String, OrderStatus) -> Unit,
+  onDeleteOrder: (String) -> Unit,
+  onResetSalesData: () -> Unit,
   onSeedCatalog: () -> Unit,
   onRefreshBcvRate: () -> Unit,
   modifier: Modifier = Modifier,
@@ -137,6 +139,8 @@ fun AdminDashboardScreen(
   var editingProduct by remember { mutableStateOf<Product?>(null) }
   var productPendingDelete by remember { mutableStateOf<Product?>(null) }
   var productPendingQuickPrice by remember { mutableStateOf<Product?>(null) }
+  var showResetSalesDialog by remember { mutableStateOf(false) }
+  var orderPendingDelete by remember { mutableStateOf<Order?>(null) }
 
   BoxWithConstraints(modifier = modifier.fillMaxSize()) {
     val isWideScreen = maxWidth >= 720.dp
@@ -214,6 +218,23 @@ fun AdminDashboardScreen(
           )
         }
         item {
+          OutlinedButton(
+            onClick = { showResetSalesDialog = true },
+            enabled = !isSaving,
+            border = BorderStroke(1.dp, CoralSoldOut.copy(alpha = 0.65f)),
+            colors = ButtonDefaults.outlinedButtonColors(contentColor = CoralSoldOut),
+            shape = MaterialTheme.shapes.small,
+            modifier = Modifier
+              .fillMaxWidth()
+              .height(48.dp)
+              .testTag("admin_reset_sales_button"),
+          ) {
+            Icon(Icons.Filled.Delete, contentDescription = null, modifier = Modifier.size(18.dp))
+            Spacer(Modifier.width(6.dp))
+            Text("Restablecer Ingresos y Solicitudes", fontWeight = FontWeight.Bold)
+          }
+        }
+        item {
           Text(
             text = "Pedidos Recientes en Tiempo Real",
             style = MaterialTheme.typography.titleLarge,
@@ -242,6 +263,7 @@ fun AdminDashboardScreen(
             AdminOrderCard(
               order = order,
               onUpdateStatus = { nextStatus -> onUpdateOrderStatus(order.id, nextStatus) },
+              onDeleteOrder = { orderPendingDelete = order },
             )
           }
         }
@@ -479,6 +501,73 @@ fun AdminDashboardScreen(
       dismissButton = {
         TextButton(
           onClick = { productPendingQuickPrice = null },
+          enabled = !isSaving,
+        ) {
+          Text("Cancelar")
+        }
+      },
+    )
+  }
+
+  if (showResetSalesDialog) {
+    AlertDialog(
+      onDismissRequest = { if (!isSaving) showResetSalesDialog = false },
+      containerColor = MaterialTheme.colorScheme.surface,
+      title = { Text("Restablecer ingresos y solicitudes", fontWeight = FontWeight.Bold) },
+      text = {
+        Text("Se eliminarán todas las solicitudes registradas y se reiniciarán en cero los ingresos totales, unidades vendidas y estadísticas.")
+      },
+      confirmButton = {
+        Button(
+          onClick = {
+            showResetSalesDialog = false
+            onResetSalesData()
+          },
+          enabled = !isSaving,
+          colors = ButtonDefaults.buttonColors(
+            containerColor = MaterialTheme.colorScheme.error,
+            contentColor = MaterialTheme.colorScheme.onError,
+          ),
+          modifier = Modifier.testTag("admin_confirm_reset_sales"),
+        ) {
+          Text("Restablecer todo")
+        }
+      },
+      dismissButton = {
+        TextButton(
+          onClick = { showResetSalesDialog = false },
+          enabled = !isSaving,
+        ) {
+          Text("Cancelar")
+        }
+      },
+    )
+  }
+
+  orderPendingDelete?.let { targetOrder ->
+    AlertDialog(
+      onDismissRequest = { if (!isSaving) orderPendingDelete = null },
+      containerColor = MaterialTheme.colorScheme.surface,
+      title = { Text("Eliminar solicitud", fontWeight = FontWeight.Bold) },
+      text = { Text("¿Deseas borrar el pedido de ${targetOrder.customerName} (${formatUsd(targetOrder.totalAmount)})?") },
+      confirmButton = {
+        Button(
+          onClick = {
+            orderPendingDelete = null
+            onDeleteOrder(targetOrder.id)
+          },
+          enabled = !isSaving,
+          colors = ButtonDefaults.buttonColors(
+            containerColor = MaterialTheme.colorScheme.error,
+            contentColor = MaterialTheme.colorScheme.onError,
+          ),
+        ) {
+          Text("Eliminar")
+        }
+      },
+      dismissButton = {
+        TextButton(
+          onClick = { orderPendingDelete = null },
           enabled = !isSaving,
         ) {
           Text("Cancelar")
@@ -1114,6 +1203,7 @@ private fun AdminProductManageCard(
 private fun AdminOrderCard(
   order: Order,
   onUpdateStatus: (OrderStatus) -> Unit,
+  onDeleteOrder: () -> Unit,
 ) {
   val currentStatus = OrderStatus.fromCode(order.status)
   Surface(
@@ -1144,12 +1234,25 @@ private fun AdminOrderCard(
             color = MaterialTheme.colorScheme.onSurfaceVariant,
           )
         }
-        Text(
-          text = formatUsd(order.totalAmount),
-          style = MaterialTheme.typography.titleMedium,
-          fontWeight = FontWeight.Bold,
-          color = PriceUsdGreen,
-        )
+        Row(verticalAlignment = Alignment.CenterVertically) {
+          Text(
+            text = formatUsd(order.totalAmount),
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.Bold,
+            color = PriceUsdGreen,
+          )
+          IconButton(
+            onClick = onDeleteOrder,
+            modifier = Modifier.size(40.dp),
+          ) {
+            Icon(
+              imageVector = Icons.Filled.Delete,
+              contentDescription = "Eliminar solicitud",
+              tint = CoralSoldOut,
+              modifier = Modifier.size(18.dp),
+            )
+          }
+        }
       }
 
       Text(

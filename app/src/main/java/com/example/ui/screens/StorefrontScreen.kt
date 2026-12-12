@@ -63,23 +63,26 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.R
 import com.example.data.BcvRateState
+import com.example.data.model.CAP_EMBROIDERY_OPTIONS
 import com.example.data.model.Product
 import com.example.data.model.StoreCategory
+import com.example.data.model.calculateOrderPrice
 import com.example.data.model.firstAvailableSize
+import com.example.data.model.isCapCategory
 import com.example.data.model.sortedSizeEntries
 import com.example.ui.UiState
-import com.example.ui.components.BcvPriceReferenceText
+import com.example.ui.components.CompactEmbroiderySelector
 import com.example.ui.components.GarmentImage
 import com.example.ui.components.SizeDropdownSelector
+import com.example.ui.components.UnifiedPriceBox
 import com.example.ui.components.formatBcvRate
-import com.example.ui.components.formatUsd
 import com.example.ui.theme.BcvBannerBorder
 import com.example.ui.theme.BcvBannerSurface
 import com.example.ui.theme.BlueContainer
 import com.example.ui.theme.BluePrimary
 import com.example.ui.theme.OnWhatsAppGreen
+import com.example.ui.theme.OnyxBlack
 import com.example.ui.theme.PriceBcvYellow
-import com.example.ui.theme.PriceUsdGreen
 import com.example.ui.theme.WhatsAppGreen
 
 @Composable
@@ -93,7 +96,7 @@ fun StorefrontScreen(
   onSelectCategory: (String?) -> Unit,
   onSearchQueryChange: (String) -> Unit,
   onOpenProductPhoto: (Product) -> Unit,
-  onRequestViaWhatsApp: (Product, String, Int) -> Unit,
+  onRequestViaWhatsApp: (Product, String, Int, String?) -> Unit,
   onSeedCatalog: () -> Unit,
   onRefreshBcvRate: () -> Unit,
   modifier: Modifier = Modifier,
@@ -211,11 +214,12 @@ fun StorefrontScreen(
             items(filtered, key = { it.id }) { product ->
               GarmentStoreCard(
                 product = product,
+                categories = categories,
                 bcvRateState = bcvRateState,
                 horizontalMode = columns == 1,
                 onOpenPhoto = { onOpenProductPhoto(product) },
-                onRequestViaWhatsApp = { size, qty ->
-                  onRequestViaWhatsApp(product, size, qty)
+                onRequestViaWhatsApp = { size, qty, embroidery ->
+                  onRequestViaWhatsApp(product, size, qty, embroidery)
                 },
               )
             }
@@ -398,10 +402,11 @@ private fun BcvDailyRateBanner(
 @Composable
 private fun GarmentStoreCard(
   product: Product,
+  categories: List<StoreCategory>,
   bcvRateState: BcvRateState,
   horizontalMode: Boolean,
   onOpenPhoto: () -> Unit,
-  onRequestViaWhatsApp: (String, Int) -> Unit,
+  onRequestViaWhatsApp: (String, Int, String?) -> Unit,
 ) {
   val sizeEntries = remember(product.sizeStock) { product.sortedSizeEntries() }
   var selectedSize by remember(product.id, product.sizeStock) {
@@ -409,16 +414,26 @@ private fun GarmentStoreCard(
   }
   var quantity by remember(product.id, selectedSize) { mutableIntStateOf(1) }
 
+  val isCap = remember(product.category, product.name, categories) {
+    isCapCategory(product.category, categories, product.name)
+  }
+  var selectedEmbroidery by remember(product.id, isCap) {
+    mutableStateOf(CAP_EMBROIDERY_OPTIONS.first())
+  }
+
   val selectedStock = selectedSize?.let { product.sizeStock[it] ?: 0L } ?: 0L
   val maxStock = selectedStock.toInt().coerceAtLeast(1)
   val clampedQty = quantity.coerceIn(1, maxStock)
   val canBuy = product.available && selectedSize != null && selectedStock > 0L
-  val totalUsd = product.price * clampedQty
+  val priceCalc = remember(product.price, clampedQty) {
+    calculateOrderPrice(product.price, clampedQty)
+  }
+  val activeEmbroidery = if (isCap) selectedEmbroidery else null
 
   Card(
     shape = MaterialTheme.shapes.medium,
     colors = CardDefaults.cardColors(containerColor = Color.Transparent),
-    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.7f)),
+    border = BorderStroke(2.dp, OnyxBlack),
     elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
     modifier = Modifier
       .fillMaxWidth()
@@ -451,30 +466,16 @@ private fun GarmentStoreCard(
 
           Column(
             modifier = Modifier.weight(1f),
-            verticalArrangement = Arrangement.spacedBy(5.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
           ) {
             Row(
               modifier = Modifier.fillMaxWidth(),
               horizontalArrangement = Arrangement.End,
-              verticalAlignment = Alignment.CenterVertically,
             ) {
-              Text(
-                text = formatUsd(totalUsd),
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold,
-                color = PriceUsdGreen,
-                modifier = Modifier.testTag("product_price_${product.id}"),
-              )
-            }
-
-            Row(
-              modifier = Modifier.fillMaxWidth(),
-              horizontalArrangement = Arrangement.End,
-            ) {
-              BcvPriceReferenceText(
-                usdAmount = totalUsd,
+              UnifiedPriceBox(
+                priceCalculation = priceCalc,
                 bcvRateState = bcvRateState,
-                modifier = Modifier.testTag("product_bcv_price_${product.id}"),
+                modifier = Modifier.testTag("product_price_${product.id}"),
               )
             }
 
@@ -512,6 +513,15 @@ private fun GarmentStoreCard(
           }
         }
 
+        if (isCap) {
+          CompactEmbroiderySelector(
+            selectedOption = selectedEmbroidery,
+            onOptionSelected = { selectedEmbroidery = it },
+            enabled = product.available,
+            testTag = "card_embroidery_${product.id}",
+          )
+        }
+
         Row(
           modifier = Modifier.fillMaxWidth(),
           horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -527,9 +537,8 @@ private fun GarmentStoreCard(
           WhatsAppCardButton(
             product = product,
             selectedStock = selectedStock,
-            totalUsd = totalUsd,
             canBuy = canBuy,
-            onClick = { selectedSize?.let { onRequestViaWhatsApp(it, clampedQty) } },
+            onClick = { selectedSize?.let { onRequestViaWhatsApp(it, clampedQty, activeEmbroidery) } },
             modifier = Modifier.weight(1f),
           )
         }
@@ -580,23 +589,11 @@ private fun GarmentStoreCard(
               }
             }
             Spacer(Modifier.width(8.dp))
-            Column(
-              horizontalAlignment = Alignment.End,
-              verticalArrangement = Arrangement.spacedBy(3.dp),
-            ) {
-              Text(
-                text = formatUsd(totalUsd),
-                style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.Bold,
-                color = PriceUsdGreen,
-                modifier = Modifier.testTag("product_price_${product.id}"),
-              )
-              BcvPriceReferenceText(
-                usdAmount = totalUsd,
-                bcvRateState = bcvRateState,
-                modifier = Modifier.testTag("product_bcv_price_${product.id}"),
-              )
-            }
+            UnifiedPriceBox(
+              priceCalculation = priceCalc,
+              bcvRateState = bcvRateState,
+              modifier = Modifier.testTag("product_price_${product.id}"),
+            )
           }
 
           Row(
@@ -626,12 +623,20 @@ private fun GarmentStoreCard(
             )
           }
 
+          if (isCap) {
+            CompactEmbroiderySelector(
+              selectedOption = selectedEmbroidery,
+              onOptionSelected = { selectedEmbroidery = it },
+              enabled = product.available,
+              testTag = "card_embroidery_${product.id}",
+            )
+          }
+
           WhatsAppCardButton(
             product = product,
             selectedStock = selectedStock,
-            totalUsd = totalUsd,
             canBuy = canBuy,
-            onClick = { selectedSize?.let { onRequestViaWhatsApp(it, clampedQty) } },
+            onClick = { selectedSize?.let { onRequestViaWhatsApp(it, clampedQty, activeEmbroidery) } },
             modifier = Modifier.fillMaxWidth(),
           )
         }
@@ -694,7 +699,6 @@ private fun QuantityStepperChip(
 private fun WhatsAppCardButton(
   product: Product,
   selectedStock: Long,
-  totalUsd: Double,
   canBuy: Boolean,
   onClick: () -> Unit,
   modifier: Modifier = Modifier,
@@ -723,7 +727,7 @@ private fun WhatsAppCardButton(
       text = when {
         !product.available -> "No disponible"
         selectedStock <= 0L -> "Talla agotada"
-        else -> "${stringResource(R.string.order_via_whatsapp)} · ${formatUsd(totalUsd)}"
+        else -> stringResource(R.string.order_via_whatsapp)
       },
       style = MaterialTheme.typography.labelLarge,
       fontWeight = FontWeight.Bold,

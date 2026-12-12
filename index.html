@@ -19,6 +19,7 @@
       --surface-var: #edf0f4;
       --border: #cbd5e1;
       --usd-green: #15803d;
+      --usd-on-solid: #4ade80;
       --bcv-yellow: #fde047;
       --wa: #25d366;
       --wa-ink: #06210e;
@@ -238,7 +239,7 @@
 
     .card {
       background: transparent;
-      border: 1px solid rgba(100, 116, 139, 0.42);
+      border: 2px solid var(--black);
       border-radius: var(--radius);
       overflow: hidden;
       display: flex;
@@ -293,36 +294,95 @@
       overflow: hidden;
     }
 
-    .price-col {
-      text-align: right;
-      flex-shrink: 0;
-      display: flex;
+    /* Unified Solid Price Box: larger USD green + yellow Bs. without shadow */
+    .price-box {
+      background: var(--blue-dark);
+      border: 1px solid var(--blue-border);
+      border-radius: 10px;
+      padding: 7px 10px;
+      display: inline-flex;
       flex-direction: column;
       align-items: flex-end;
-      gap: 3px;
+      gap: 2px;
+      flex-shrink: 0;
+    }
+
+    .price-usd-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+      justify-content: flex-end;
     }
 
     .price-usd {
-      font-size: 19px;
+      font-size: 23px;
       font-weight: 700;
-      color: var(--usd-green);
+      color: var(--usd-on-solid);
+      line-height: 1.1;
     }
 
-    /* Bs. Price Frame - Light Gray Marbleized Background, Yellow text */
+    .price-old {
+      font-size: 12px;
+      text-decoration: line-through;
+      color: rgba(255, 255, 255, 0.72);
+    }
+
+    .discount-tag {
+      font-size: 10px;
+      font-weight: 700;
+      color: var(--usd-on-solid);
+      background: rgba(74, 222, 128, 0.2);
+      padding: 1px 5px;
+      border-radius: 4px;
+    }
+
     .price-bcv {
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--bcv-yellow);
+      white-space: nowrap;
+    }
+
+    .price-bcv-pill {
       font-size: 11px;
       font-weight: 700;
       color: var(--bcv-yellow);
-      text-shadow: 0 1px 2px rgba(11, 13, 18, 0.88), 0 0 1px rgba(11, 13, 18, 0.92);
-      background-color: #dce2e9;
-      background-image:
-        url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='60' viewBox='0 0 160 60'%3E%3Cpath d='M-5,44 C45,16 105,52 165,18' fill='none' stroke='%2394a3b8' stroke-opacity='0.45' stroke-width='1.5'/%3E%3Cpath d='M-5,16 C52,36 96,8 165,40' fill='none' stroke='%23ffffff' stroke-opacity='0.85' stroke-width='1.8'/%3E%3C/svg%3E"),
-        linear-gradient(135deg, #edf0f4 0%, #d4dce5 52%, #e5e7eb 100%);
-      background-size: cover;
-      border: 1px solid #94a3b8;
+      background: var(--blue-dark);
+      border: 1px solid var(--blue-border);
       padding: 3px 8px;
       border-radius: 6px;
       white-space: nowrap;
+    }
+
+    .embroidery-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 4px 10px;
+      border-radius: 8px;
+      border: 1px solid rgba(29, 78, 216, 0.45);
+      background: var(--surface-var);
+    }
+
+    .embroidery-label {
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--ink);
+      white-space: nowrap;
+    }
+
+    .embroidery-select {
+      border: none;
+      background: transparent;
+      color: var(--blue-dark);
+      font-size: 12px;
+      font-weight: 700;
+      font-family: inherit;
+      cursor: pointer;
+      outline: none;
+      min-height: 30px;
     }
 
     .controls-row {
@@ -423,7 +483,7 @@
       }
       .card-body { padding: 0; gap: 6px; }
       .card-title { font-size: 16px; }
-      .price-usd { font-size: 17px; }
+      .price-usd { font-size: 21px; }
     }
 
     /* Photo-Only Lightbox Modal */
@@ -683,6 +743,7 @@
         </div>
         <div style="display:flex; gap:8px; flex-wrap:wrap;">
           <button class="btn-outline" onclick="switchView('store')">← Ver Tienda</button>
+          <button class="btn-danger" onclick="resetAdminStats()">Restablecer Ingresos y Solicitudes</button>
           <button class="btn-blue" onclick="openAdminEditor(null)">+ Agregar Producto</button>
         </div>
       </div>
@@ -740,7 +801,7 @@
       <div class="field-group">
         <label for="edPrice">Precio (USD)</label>
         <input id="edPrice" type="number" step="0.01" min="0" oninput="updateEditorBcvHint()" />
-        <div id="edBcvHint" class="price-bcv" style="width: fit-content;"></div>
+        <div id="edBcvHint" class="price-bcv-pill" style="width: fit-content;"></div>
       </div>
       <div class="field-group">
         <label for="edImg">Imagen (ruta relativa o URL)</label>
@@ -821,6 +882,10 @@
     let editingId = null;
     const cardSelectedSize = {};
     const cardQty = {};
+    const cardEmbroidery = {};
+    const CAP_EMBROIDERY_OPTIONS = ["1 bordado", "2 bordados", "3 bordados", "4 bordados", "5 bordados", "Sin bordado"];
+    const BULK_MIN_QTY = 6;
+    const BULK_DISCOUNT_RATE = 0.10;
 
     function saveState() {
       localStorage.setItem(CATEGORIES_KEY, JSON.stringify(categories));
@@ -857,6 +922,20 @@
       if (code === "CAMISA") return "Camisas";
       if (code === "PANTALON") return "Pantalones";
       return code;
+    }
+
+    function isCapProduct(p) {
+      const hay = `${p.category || ""} ${getCategoryLabel(p.category)} ${p.name || ""}`.toLowerCase();
+      return hay.includes("gorr") || hay.includes("cachucha") || hay.includes("visera");
+    }
+
+    function calcOrderPrice(unitPrice, qty) {
+      const safeQty = Math.max(1, Number(qty || 1));
+      const subtotal = Number(unitPrice || 0) * safeQty;
+      const hasDiscount = safeQty >= BULK_MIN_QTY;
+      const discount = hasDiscount ? subtotal * BULK_DISCOUNT_RATE : 0;
+      const finalTotal = Math.max(0, subtotal - discount);
+      return { subtotal, discount, finalTotal, hasDiscount };
     }
 
     function fmtUsd(val) {
@@ -959,11 +1038,35 @@
         cardQty[p.id] = qty;
 
         const canBuy = p.available && selSize && selStock > 0;
-        const totalUsd = p.price * qty;
+        const calc = calcOrderPrice(p.price, qty);
+        const isCap = isCapProduct(p);
+        const selEmb = cardEmbroidery[p.id] || CAP_EMBROIDERY_OPTIONS[0];
+        cardEmbroidery[p.id] = selEmb;
+
+        const priceBoxHtml = `
+          <div class="price-box">
+            <div class="price-usd-row">
+              ${calc.hasDiscount ? `<span class="discount-tag">-10%</span><span class="price-old">${fmtUsd(calc.subtotal)}</span>` : ""}
+              <span class="price-usd">${fmtUsd(calc.finalTotal)}</span>
+            </div>
+            <div class="price-bcv">${bcvRefText(calc.finalTotal)}</div>
+          </div>
+        `;
 
         const optionsHtml = Object.entries(p.sizeStock || {}).map(([sz, st]) =>
           `<option value="${sz}" ${sz === selSize ? "selected" : ""}>Talla ${sz}${st <= 0 ? " (Agotada)" : ""}</option>`
         ).join("");
+
+        const embroideryHtml = isCap ? `
+          <div class="embroidery-row">
+            <span class="embroidery-label">Bordados:</span>
+            <select class="embroidery-select" onchange="onCardEmbroideryChange('${p.id}', this.value)">
+              ${CAP_EMBROIDERY_OPTIONS.map(opt =>
+                `<option value="${opt}" ${opt === selEmb ? "selected" : ""}>${opt}</option>`
+              ).join("")}
+            </select>
+          </div>
+        ` : "";
 
         const controlsHtml = `
           <div class="controls-row">
@@ -978,7 +1081,7 @@
 
         const waBtnHtml = `
           <button class="btn-wa" ${canBuy ? "" : "disabled"} onclick="quickWhatsAppOrder('${p.id}')">
-            ${!p.available ? "No disponible" : selStock <= 0 ? "Talla agotada" : `Solicitar por WhatsApp · ${fmtUsd(totalUsd)}`}
+            ${!p.available ? "No disponible" : selStock <= 0 ? "Talla agotada" : "Solicitar por WhatsApp"}
           </button>
         `;
 
@@ -993,15 +1096,13 @@
               </div>
               <div class="card-body">
                 <div style="display:flex; justify-content:flex-end;">
-                  <div class="price-usd">${fmtUsd(totalUsd)}</div>
-                </div>
-                <div style="display:flex; justify-content:flex-end;">
-                  <div class="price-bcv">${bcvRefText(totalUsd)}</div>
+                  ${priceBoxHtml}
                 </div>
                 <div class="card-title">${p.name}</div>
                 <div class="card-desc">${p.description}</div>
               </div>
             </div>
+            ${embroideryHtml}
             ${controlsHtml}
             ${waBtnHtml}
           `;
@@ -1016,12 +1117,10 @@
                   <div class="card-title">${p.name}</div>
                   <div class="card-desc">${p.description}</div>
                 </div>
-                <div class="price-col">
-                  <div class="price-usd">${fmtUsd(totalUsd)}</div>
-                  <div class="price-bcv">${bcvRefText(totalUsd)}</div>
-                </div>
+                ${priceBoxHtml}
               </div>
               ${controlsHtml}
+              ${embroideryHtml}
               ${waBtnHtml}
             </div>
           `;
@@ -1034,6 +1133,10 @@
       cardSelectedSize[id] = size;
       cardQty[id] = 1;
       renderStore();
+    }
+
+    function onCardEmbroideryChange(id, opt) {
+      cardEmbroidery[id] = opt;
     }
 
     function changeCardQty(id, delta) {
@@ -1063,15 +1166,20 @@
       if (!p) return;
       const size = cardSelectedSize[id] || firstAvailableSize(p);
       const qty = Number(cardQty[id] || 1);
+      const isCap = isCapProduct(p);
+      const embLine = isCap ? `\n*Bordado:* ${cardEmbroidery[id] || CAP_EMBROIDERY_OPTIONS[0]}` : "";
 
-      const totalUsd = p.price * qty;
-      const bcvLine = bcvRate > 0 ? `\n• Referencia Bs. (BCV): ${fmtVes(totalUsd * bcvRate)} (Tasa: ${fmtVes(bcvRate)})` : "";
+      const calc = calcOrderPrice(p.price, qty);
+      const discountLine = calc.hasDiscount
+        ? `\n*Subtotal:* ${fmtUsd(calc.subtotal)}\n*Descuento (10% por 6+ und.):* -${fmtUsd(calc.discount)}`
+        : "";
+      const bcvLine = bcvRate > 0 ? `\n• Referencia Bs. (BCV): ${fmtVes(calc.finalTotal * bcvRate)} (Tasa: ${fmtVes(bcvRate)})` : "";
 
-      const msg = `¡Hola Apex Moda! Quiero solicitar este producto:\n\n*Producto:* ${p.name}\n*Categoría:* ${getCategoryLabel(p.category)}\n*Talla:* ${size}\n*Cantidad:* ${qty}\n*Precio unitario:* ${fmtUsd(p.price)}\n*Monto total:* ${fmtUsd(totalUsd)}${bcvLine}`;
+      const msg = `¡Hola Apex Moda! Quiero solicitar este producto:\n\n*Producto:* ${p.name}\n*Categoría:* ${getCategoryLabel(p.category)}\n*Talla:* ${size}${embLine}\n*Cantidad:* ${qty}\n*Precio unitario:* ${fmtUsd(p.price)}${discountLine}\n*Monto total:* ${fmtUsd(calc.finalTotal)}${bcvLine}`;
 
       stats.orders += 1;
       stats.units += qty;
-      stats.revenue += totalUsd;
+      stats.revenue += calc.finalTotal;
       saveState();
 
       window.open(`https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(msg)}`, "_blank");
@@ -1145,7 +1253,7 @@
               <div style="font-size:13px; font-weight:700;">
                 <span style="color:var(--blue);">${getCategoryLabel(p.category)}</span> · <span style="color:var(--usd-green);">${fmtUsd(p.price)}</span>
               </div>
-              <div class="price-bcv" style="width:fit-content; margin-top:3px;">${bcvRefText(p.price)}</div>
+              <div class="price-bcv-pill" style="width:fit-content; margin-top:3px;">${bcvRefText(p.price)}</div>
             </div>
             <label style="font-size:12px; color:var(--ink); font-weight:700; display:flex; align-items:center; gap:6px; cursor:pointer;">
               <input type="checkbox" ${p.available ? "checked" : ""} onchange="toggleAdminAvail('${p.id}')" />
@@ -1161,6 +1269,13 @@
         `;
         adminGrid.appendChild(el);
       });
+    }
+
+    function resetAdminStats() {
+      if (!confirm("¿Deseas eliminar y restablecer en cero los ingresos, solicitudes y productos solicitados?")) return;
+      stats = { orders: 0, units: 0, revenue: 0 };
+      saveState();
+      renderAdmin();
     }
 
     function toggleAdminAvail(id) {
@@ -1195,7 +1310,8 @@
       const code = document.getElementById("edCat").value;
       const cat = categories.find(c => c.code === code);
       const sizes = (cat && cat.defaultSizes && cat.defaultSizes.length) ? cat.defaultSizes : suggestSizes(code);
-      document.getElementById("edSizes").value = sizes.map(s => `${s}:6`).join(", ");
+      const defaultQty = code.toLowerCase().includes("gorr") ? 12 : 6;
+      document.getElementById("edSizes").value = sizes.map(s => `${s}:${defaultQty}`).join(", ");
     }
 
     function openAdminEditor(id) {
