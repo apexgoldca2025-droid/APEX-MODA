@@ -61,6 +61,7 @@ service cloud.firestore {
                data.available is bool &&
                data.imageKey is string && data.imageKey.size() >= 1 && data.imageKey.size() <= 300 &&
                data.sizeStock is map && data.sizeStock.size() >= 1 && data.sizeStock.size() <= 12 &&
+               (!('embroideryPrices' in data) || (data.embroideryPrices is map && data.embroideryPrices.size() <= 10)) &&
                data.totalSold is int && data.totalSold >= 0 &&
                data.revenueGenerated is number && data.revenueGenerated >= 0 &&
                data.createdAt is timestamp && data.createdAt <= request.time &&
@@ -76,6 +77,8 @@ service cloud.firestore {
                request.resource.data.price == resource.data.price &&
                request.resource.data.available == resource.data.available &&
                request.resource.data.imageKey == resource.data.imageKey &&
+               ((!('embroideryPrices' in resource.data) && !('embroideryPrices' in request.resource.data)) ||
+                 ('embroideryPrices' in resource.data && 'embroideryPrices' in request.resource.data && request.resource.data.embroideryPrices == resource.data.embroideryPrices)) &&
                request.resource.data.createdAt == resource.data.createdAt &&
                request.resource.data.totalSold > resource.data.totalSold &&
                request.resource.data.revenueGenerated >= resource.data.revenueGenerated &&
@@ -91,7 +94,7 @@ service cloud.firestore {
                        isValidId(productId) &&
                        isValidProduct(request.resource.data) &&
                        request.resource.data.keys().hasAll(['name', 'description', 'category', 'catalogScope', 'price', 'available', 'imageKey', 'sizeStock', 'totalSold', 'revenueGenerated', 'createdAt', 'updatedAt']) &&
-                       request.resource.data.keys().hasOnly(['name', 'description', 'category', 'catalogScope', 'price', 'available', 'imageKey', 'sizeStock', 'totalSold', 'revenueGenerated', 'createdAt', 'updatedAt']) &&
+                       request.resource.data.keys().hasOnly(['name', 'description', 'category', 'catalogScope', 'price', 'available', 'imageKey', 'sizeStock', 'embroideryPrices', 'totalSold', 'revenueGenerated', 'createdAt', 'updatedAt']) &&
                        isAdmin();
 
       allow update: if isSignedIn() &&
@@ -100,7 +103,7 @@ service cloud.firestore {
                        request.resource.data.createdAt == resource.data.createdAt &&
                        request.resource.data.catalogScope == resource.data.catalogScope &&
                        (
-                         (isAdmin() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'description', 'category', 'price', 'available', 'imageKey', 'sizeStock', 'totalSold', 'revenueGenerated', 'updatedAt'])) ||
+                         (isAdmin() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'description', 'category', 'price', 'available', 'imageKey', 'sizeStock', 'embroideryPrices', 'totalSold', 'revenueGenerated', 'updatedAt'])) ||
                          isPurchaseStockUpdate()
                        );
 
@@ -147,6 +150,25 @@ service cloud.firestore {
                        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'updatedAt']);
 
       allow delete: if isSignedIn() && isValidId(orderId) && isAdmin();
+    }
+
+    match /settings/{settingId} {
+      function isValidEmbroiderySettings(data) {
+        return data.prices is map &&
+               data.prices.size() >= 1 &&
+               data.prices.size() <= 10 &&
+               data.updatedAt is timestamp &&
+               data.updatedAt <= request.time;
+      }
+
+      allow get, list: if isSignedIn();
+      allow create, update: if isSignedIn() &&
+                               isValidId(settingId) &&
+                               isAdmin() &&
+                               isValidEmbroiderySettings(request.resource.data) &&
+                               request.resource.data.keys().hasAll(['prices', 'updatedAt']) &&
+                               request.resource.data.keys().hasOnly(['prices', 'updatedAt']);
+      allow delete: if false;
     }
 
     match /admins/{uid} {

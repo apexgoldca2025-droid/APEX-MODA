@@ -691,6 +691,18 @@
       margin: 2px;
     }
 
+    .emb-admin-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+      gap: 10px;
+    }
+
+    .emb-admin-grid-modal {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px;
+    }
+
     .hidden { display: none !important; }
   </style>
 </head>
@@ -766,6 +778,20 @@
         <div id="quickCatPresets" style="display:flex; flex-wrap:wrap; gap:8px;"></div>
       </div>
 
+      <div class="kpi-card" style="margin-top: 12px;">
+        <div class="row-between" style="flex-wrap: wrap;">
+          <div>
+            <div style="font-size: 16px; font-weight: 700; color: var(--black);">Precios por Bordados (Gorras)</div>
+            <div style="font-size: 12px; color: var(--muted);">Edita el precio unitario en USD según la cantidad de bordados (hasta 10 gorras por pedido).</div>
+          </div>
+          <span id="embSaveStatus" style="font-size: 12px; font-weight: 700; color: var(--usd-green);"></span>
+        </div>
+        <div id="adminEmbroideryGrid" class="emb-admin-grid"></div>
+        <div style="display:flex; justify-content:flex-end;">
+          <button class="btn-blue" onclick="saveEmbroideryPricesAdmin()">Guardar Precios de Bordados</button>
+        </div>
+      </div>
+
       <div id="kpiGrid" class="kpi-grid" style="margin-top: 12px;"></div>
       <div id="adminGrid" class="admin-grid" style="margin-top: 14px;"></div>
     </section>
@@ -792,23 +818,27 @@
       </div>
       <div class="field-group">
         <label for="edName">Nombre del producto</label>
-        <input id="edName" type="text" placeholder="Ej. Gorra Apex Azul, Camisa Oxford..." />
+        <input id="edName" type="text" placeholder="Ej. Gorra Apex Azul, Camisa Oxford..." oninput="toggleEditorEmbroideryVisibility()" />
       </div>
       <div class="field-group">
         <label for="edDesc">Descripción</label>
         <textarea id="edDesc" rows="2"></textarea>
       </div>
       <div class="field-group">
-        <label for="edPrice">Precio (USD)</label>
+        <label for="edPrice">Precio base (USD)</label>
         <input id="edPrice" type="number" step="0.01" min="0" oninput="updateEditorBcvHint()" />
         <div id="edBcvHint" class="price-bcv-pill" style="width: fit-content;"></div>
+      </div>
+      <div id="edEmbroiderySection" class="field-group hidden">
+        <label>Precios por cantidad de bordados (USD)</label>
+        <div id="edEmbroideryGrid" class="emb-admin-grid-modal"></div>
       </div>
       <div class="field-group">
         <label for="edImg">Imagen (ruta relativa o URL)</label>
         <input id="edImg" type="text" />
       </div>
       <div class="field-group">
-        <label for="edSizes">Tallas y stock (formato: S:5, M:9, L:7 o ÚNICA:10)</label>
+        <label for="edSizes">Tallas y stock (formato: S:5, M:9, L:7 o ÚNICA:12)</label>
         <input id="edSizes" type="text" placeholder="S:5, M:9, L:7, XL:4" />
       </div>
       <div class="row-between">
@@ -824,6 +854,18 @@
     const STORAGE_KEY = "apex_moda_products_v1";
     const CATEGORIES_KEY = "apex_moda_categories_v1";
     const STATS_KEY = "apex_moda_stats_v1";
+    const EMBROIDERY_KEY = "apex_moda_embroidery_v1";
+    const MAX_CAP_ORDER_QTY = 10;
+
+    const CAP_EMBROIDERY_OPTIONS = ["1 bordado", "2 bordados", "3 bordados", "4 bordados", "5 bordados", "Sin bordado"];
+    const DEFAULT_EMBROIDERY_PRICES = {
+      "1 bordado": 15,
+      "2 bordados": 18,
+      "3 bordados": 21,
+      "4 bordados": 24,
+      "5 bordados": 27,
+      "Sin bordado": 12
+    };
 
     const DEFAULT_CATEGORIES = [
       { code: "CAMISA", label: "Camisas", defaultSizes: ["S", "M", "L", "XL"] },
@@ -876,6 +918,10 @@
     let categories = JSON.parse(localStorage.getItem(CATEGORIES_KEY) || "null") || structuredClone(DEFAULT_CATEGORIES);
     let products = JSON.parse(localStorage.getItem(STORAGE_KEY) || "null") || structuredClone(DEFAULT_PRODUCTS);
     let stats = JSON.parse(localStorage.getItem(STATS_KEY) || "null") || { orders: 0, units: 0, revenue: 0 };
+    let embroideryPrices = {
+      ...DEFAULT_EMBROIDERY_PRICES,
+      ...(JSON.parse(localStorage.getItem(EMBROIDERY_KEY) || "null") || {})
+    };
     let currentView = "store";
     let bcvRate = null;
     let activeCategory = "ALL";
@@ -883,7 +929,6 @@
     const cardSelectedSize = {};
     const cardQty = {};
     const cardEmbroidery = {};
-    const CAP_EMBROIDERY_OPTIONS = ["1 bordado", "2 bordados", "3 bordados", "4 bordados", "5 bordados", "Sin bordado"];
     const BULK_MIN_QTY = 6;
     const BULK_DISCOUNT_RATE = 0.10;
 
@@ -891,6 +936,7 @@
       localStorage.setItem(CATEGORIES_KEY, JSON.stringify(categories));
       localStorage.setItem(STORAGE_KEY, JSON.stringify(products));
       localStorage.setItem(STATS_KEY, JSON.stringify(stats));
+      localStorage.setItem(EMBROIDERY_KEY, JSON.stringify(embroideryPrices));
     }
 
     function normalizeCatCode(name) {
@@ -924,9 +970,24 @@
       return code;
     }
 
-    function isCapProduct(p) {
-      const hay = `${p.category || ""} ${getCategoryLabel(p.category)} ${p.name || ""}`.toLowerCase();
+    function isCapCodeOrName(catCode, prodName = "") {
+      const hay = `${catCode || ""} ${getCategoryLabel(catCode)} ${prodName || ""}`.toLowerCase();
       return hay.includes("gorr") || hay.includes("cachucha") || hay.includes("visera");
+    }
+
+    function isCapProduct(p) {
+      return isCapCodeOrName(p.category, p.name);
+    }
+
+    function getEffectiveUnitPrice(p, isCap, selEmb) {
+      if (!isCap || !selEmb) return Number(p.price || 0);
+      if (p.embroideryPrices && p.embroideryPrices[selEmb] !== undefined && !isNaN(Number(p.embroideryPrices[selEmb]))) {
+        return Math.max(0, Number(p.embroideryPrices[selEmb]));
+      }
+      if (embroideryPrices && embroideryPrices[selEmb] !== undefined && !isNaN(Number(embroideryPrices[selEmb]))) {
+        return Math.max(0, Number(embroideryPrices[selEmb]));
+      }
+      return Number(p.price || 0);
     }
 
     function calcOrderPrice(unitPrice, qty) {
@@ -1032,16 +1093,17 @@
           : firstAvailableSize(p);
         cardSelectedSize[p.id] = selSize;
 
+        const isCap = isCapProduct(p);
         const selStock = Number(p.sizeStock[selSize] || 0);
-        const maxQty = Math.max(1, selStock);
+        const maxQty = (isCap && selStock > 0) ? Math.max(MAX_CAP_ORDER_QTY, selStock) : Math.max(1, selStock);
         const qty = Math.min(maxQty, Math.max(1, Number(cardQty[p.id] || 1)));
         cardQty[p.id] = qty;
 
         const canBuy = p.available && selSize && selStock > 0;
-        const calc = calcOrderPrice(p.price, qty);
-        const isCap = isCapProduct(p);
         const selEmb = cardEmbroidery[p.id] || CAP_EMBROIDERY_OPTIONS[0];
         cardEmbroidery[p.id] = selEmb;
+        const unitPrice = getEffectiveUnitPrice(p, isCap, selEmb);
+        const calc = calcOrderPrice(unitPrice, qty);
 
         const priceBoxHtml = `
           <div class="price-box">
@@ -1061,9 +1123,10 @@
           <div class="embroidery-row">
             <span class="embroidery-label">Bordados:</span>
             <select class="embroidery-select" onchange="onCardEmbroideryChange('${p.id}', this.value)">
-              ${CAP_EMBROIDERY_OPTIONS.map(opt =>
-                `<option value="${opt}" ${opt === selEmb ? "selected" : ""}>${opt}</option>`
-              ).join("")}
+              ${CAP_EMBROIDERY_OPTIONS.map(opt => {
+                const optPrice = getEffectiveUnitPrice(p, true, opt);
+                return `<option value="${opt}" ${opt === selEmb ? "selected" : ""}>${opt} · ${fmtUsd(optPrice)}</option>`;
+              }).join("")}
             </select>
           </div>
         ` : "";
@@ -1137,13 +1200,15 @@
 
     function onCardEmbroideryChange(id, opt) {
       cardEmbroidery[id] = opt;
+      renderStore();
     }
 
     function changeCardQty(id, delta) {
       const p = products.find(x => x.id === id);
       if (!p) return;
       const size = cardSelectedSize[id] || firstAvailableSize(p);
-      const maxQty = Math.max(1, Number(p.sizeStock[size] || 1));
+      const selStock = Number(p.sizeStock[size] || 0);
+      const maxQty = (isCapProduct(p) && selStock > 0) ? Math.max(MAX_CAP_ORDER_QTY, selStock) : Math.max(1, selStock);
       cardQty[id] = Math.min(maxQty, Math.max(1, Number(cardQty[id] || 1) + delta));
       renderStore();
     }
@@ -1167,15 +1232,17 @@
       const size = cardSelectedSize[id] || firstAvailableSize(p);
       const qty = Number(cardQty[id] || 1);
       const isCap = isCapProduct(p);
-      const embLine = isCap ? `\n*Bordado:* ${cardEmbroidery[id] || CAP_EMBROIDERY_OPTIONS[0]}` : "";
+      const selEmb = cardEmbroidery[id] || CAP_EMBROIDERY_OPTIONS[0];
+      const embLine = isCap ? `\n*Bordado:* ${selEmb}` : "";
+      const unitPrice = getEffectiveUnitPrice(p, isCap, selEmb);
 
-      const calc = calcOrderPrice(p.price, qty);
+      const calc = calcOrderPrice(unitPrice, qty);
       const discountLine = calc.hasDiscount
         ? `\n*Subtotal:* ${fmtUsd(calc.subtotal)}\n*Descuento (10% por 6+ und.):* -${fmtUsd(calc.discount)}`
         : "";
       const bcvLine = bcvRate > 0 ? `\n• Referencia Bs. (BCV): ${fmtVes(calc.finalTotal * bcvRate)} (Tasa: ${fmtVes(bcvRate)})` : "";
 
-      const msg = `¡Hola Apex Moda! Quiero solicitar este producto:\n\n*Producto:* ${p.name}\n*Categoría:* ${getCategoryLabel(p.category)}\n*Talla:* ${size}${embLine}\n*Cantidad:* ${qty}\n*Precio unitario:* ${fmtUsd(p.price)}${discountLine}\n*Monto total:* ${fmtUsd(calc.finalTotal)}${bcvLine}`;
+      const msg = `¡Hola Apex Moda! Quiero solicitar este producto:\n\n*Producto:* ${p.name}\n*Categoría:* ${getCategoryLabel(p.category)}\n*Talla:* ${size}${embLine}\n*Cantidad:* ${qty}\n*Precio unitario:* ${fmtUsd(unitPrice)}${discountLine}\n*Monto total:* ${fmtUsd(calc.finalTotal)}${bcvLine}`;
 
       stats.orders += 1;
       stats.units += qty;
@@ -1231,8 +1298,43 @@
       ).join("");
     }
 
+    function renderAdminEmbroideryGrid() {
+      const container = document.getElementById("adminEmbroideryGrid");
+      if (!container) return;
+      container.innerHTML = CAP_EMBROIDERY_OPTIONS.map((opt, idx) => `
+        <div class="field-group">
+          <label for="admEmb_${idx}">${opt}</label>
+          <input id="admEmb_${idx}" type="number" step="0.01" min="0" value="${Number(embroideryPrices[opt] ?? DEFAULT_EMBROIDERY_PRICES[opt] ?? 15)}" />
+        </div>
+      `).join("");
+    }
+
+    function saveEmbroideryPricesAdmin() {
+      const next = {};
+      CAP_EMBROIDERY_OPTIONS.forEach((opt, idx) => {
+        const el = document.getElementById(`admEmb_${idx}`);
+        const val = Number(el ? el.value : DEFAULT_EMBROIDERY_PRICES[opt]);
+        next[opt] = (!isNaN(val) && val >= 0) ? val : (embroideryPrices[opt] ?? DEFAULT_EMBROIDERY_PRICES[opt]);
+      });
+      embroideryPrices = next;
+      products = products.map(p => {
+        if (!isCapProduct(p)) return p;
+        return {
+          ...p,
+          price: Number(next["1 bordado"] ?? p.price),
+          embroideryPrices: { ...next }
+        };
+      });
+      saveState();
+      const statusEl = document.getElementById("embSaveStatus");
+      if (statusEl) statusEl.textContent = "Precios guardados ✓";
+      renderAdmin();
+      renderStore();
+    }
+
     function renderAdmin() {
       renderAdminCategories();
+      renderAdminEmbroideryGrid();
       const totalUnitsInv = products.reduce((a, p) => a + totalStock(p), 0);
       document.getElementById("kpiGrid").innerHTML = `
         <div class="kpi-card"><div class="kpi-label">Ingresos Estimados</div><div class="kpi-value" style="color: var(--usd-green);">${fmtUsd(stats.revenue)}</div></div>
@@ -1244,16 +1346,21 @@
       const adminGrid = document.getElementById("adminGrid");
       adminGrid.innerHTML = "";
       products.forEach(p => {
+        const isCap = isCapProduct(p);
         const sizesHtml = Object.entries(p.sizeStock || {}).map(([s, q]) => `<span class="size-pill">${s}: ${q}</span>`).join("");
+        const embSummaryHtml = isCap
+          ? `<div style="display:flex; flex-wrap:wrap; gap:4px; margin-top:4px;">${CAP_EMBROIDERY_OPTIONS.map(opt => `<span class="size-pill" style="color:var(--blue-dark);">${opt}: ${fmtUsd(getEffectiveUnitPrice(p, true, opt))}</span>`).join("")}</div>`
+          : "";
+        const displayPrice = isCap ? getEffectiveUnitPrice(p, true, CAP_EMBROIDERY_OPTIONS[0]) : p.price;
         const el = document.createElement("div");
         el.className = "kpi-card";
         el.innerHTML = `
           <div class="row-between">
             <div>
               <div style="font-size:13px; font-weight:700;">
-                <span style="color:var(--blue);">${getCategoryLabel(p.category)}</span> · <span style="color:var(--usd-green);">${fmtUsd(p.price)}</span>
+                <span style="color:var(--blue);">${getCategoryLabel(p.category)}</span> · <span style="color:var(--usd-green);">${fmtUsd(displayPrice)}</span>
               </div>
-              <div class="price-bcv-pill" style="width:fit-content; margin-top:3px;">${bcvRefText(p.price)}</div>
+              <div class="price-bcv-pill" style="width:fit-content; margin-top:3px;">${bcvRefText(displayPrice)}</div>
             </div>
             <label style="font-size:12px; color:var(--ink); font-weight:700; display:flex; align-items:center; gap:6px; cursor:pointer;">
               <input type="checkbox" ${p.available ? "checked" : ""} onchange="toggleAdminAvail('${p.id}')" />
@@ -1262,6 +1369,7 @@
           </div>
           <div style="font-size:17px; font-weight:700; color:var(--black);">${p.name}</div>
           <div>${sizesHtml}</div>
+          ${embSummaryHtml}
           <div class="row-between" style="margin-top:8px;">
             <button class="btn-outline" onclick="openAdminEditor('${p.id}')">Editar precio / tallas</button>
             <button class="btn-danger" onclick="deleteAdminProduct('${p.id}')">Eliminar</button>
@@ -1305,13 +1413,48 @@
       }
     }
 
-    function onEditorCategoryChange() {
-      if (editingId) return;
+    function renderEditorEmbroideryFields(productObj) {
+      const grid = document.getElementById("edEmbroideryGrid");
+      if (!grid) return;
+      const merged = {
+        ...DEFAULT_EMBROIDERY_PRICES,
+        ...embroideryPrices,
+        ...(productObj && productObj.embroideryPrices ? productObj.embroideryPrices : {})
+      };
+      grid.innerHTML = CAP_EMBROIDERY_OPTIONS.map((opt, idx) => `
+        <div class="field-group">
+          <label for="edEmb_${idx}">${opt}</label>
+          <input id="edEmb_${idx}" type="number" step="0.01" min="0" value="${Number(merged[opt] ?? 15)}" oninput="onEditorEmbroideryInput(${idx}, this.value)" />
+        </div>
+      `).join("");
+    }
+
+    function onEditorEmbroideryInput(idx, val) {
+      if (idx === 0 && !isNaN(Number(val))) {
+        document.getElementById("edPrice").value = val;
+        updateEditorBcvHint();
+      }
+    }
+
+    function toggleEditorEmbroideryVisibility() {
       const code = document.getElementById("edCat").value;
+      const name = document.getElementById("edName").value;
+      const sec = document.getElementById("edEmbroiderySection");
+      if (sec) sec.classList.toggle("hidden", !isCapCodeOrName(code, name));
+    }
+
+    function onEditorCategoryChange() {
+      const code = document.getElementById("edCat").value;
+      toggleEditorEmbroideryVisibility();
+      if (editingId) return;
       const cat = categories.find(c => c.code === code);
       const sizes = (cat && cat.defaultSizes && cat.defaultSizes.length) ? cat.defaultSizes : suggestSizes(code);
-      const defaultQty = code.toLowerCase().includes("gorr") ? 12 : 6;
+      const defaultQty = isCapCodeOrName(code, "") ? 12 : 6;
       document.getElementById("edSizes").value = sizes.map(s => `${s}:${defaultQty}`).join(", ");
+      if (isCapCodeOrName(code, "")) {
+        document.getElementById("edPrice").value = Number(embroideryPrices["1 bordado"] ?? 15);
+        updateEditorBcvHint();
+      }
     }
 
     function openAdminEditor(id) {
@@ -1323,11 +1466,13 @@
       document.getElementById("edDesc").value = p ? p.description : "";
       document.getElementById("edPrice").value = p ? p.price : 85;
       document.getElementById("edImg").value = p ? p.image : "app/src/main/res/drawable/img_shirt_obsidian_1797088985683.jpg";
+      renderEditorEmbroideryFields(p);
       if (p) {
         document.getElementById("edSizes").value = Object.entries(p.sizeStock).map(([k, v]) => `${k}:${v}`).join(", ");
       } else {
         onEditorCategoryChange();
       }
+      toggleEditorEmbroideryVisibility();
       document.getElementById("edAvail").checked = p ? p.available : true;
       updateEditorBcvHint();
       document.getElementById("adminEditorModal").classList.add("open");
@@ -1344,7 +1489,9 @@
 
     function saveAdminProduct() {
       const name = document.getElementById("edName").value.trim();
-      const price = Number(document.getElementById("edPrice").value);
+      const catCode = document.getElementById("edCat").value;
+      const isCap = isCapCodeOrName(catCode, name);
+      let price = Number(document.getElementById("edPrice").value);
       if (!name || isNaN(price) || price < 0) return alert("Ingresa un nombre y precio válido.");
 
       const sizeStock = {};
@@ -1354,16 +1501,30 @@
       });
       if (Object.keys(sizeStock).length === 0) return alert("Agrega al menos una talla (ej. M:5).");
 
+      let prodEmbPrices = undefined;
+      if (isCap) {
+        prodEmbPrices = {};
+        CAP_EMBROIDERY_OPTIONS.forEach((opt, idx) => {
+          const el = document.getElementById(`edEmb_${idx}`);
+          const v = Number(el ? el.value : (embroideryPrices[opt] ?? price));
+          prodEmbPrices[opt] = (!isNaN(v) && v >= 0) ? v : price;
+        });
+        if (prodEmbPrices["1 bordado"] !== undefined) {
+          price = prodEmbPrices["1 bordado"];
+        }
+      }
+
       const payload = {
         id: editingId || ("apex_" + Date.now()),
         name,
         description: document.getElementById("edDesc").value.trim(),
-        category: document.getElementById("edCat").value,
+        category: catCode,
         price,
         available: document.getElementById("edAvail").checked,
         image: document.getElementById("edImg").value.trim() || "app/src/main/res/drawable/img_shirt_obsidian_1797088985683.jpg",
         sizeStock
       };
+      if (prodEmbPrices) payload.embroideryPrices = prodEmbPrices;
 
       if (editingId) {
         products = products.map(x => x.id === editingId ? payload : x);

@@ -220,12 +220,36 @@ test("Categories: admin can add/delete custom tabs like Gorras and create produc
   await assertSucceeds(adminDb.collection("categories").doc("cat_gorras").set(catPayload));
   await assertSucceeds(aliceDb.collection("categories").get());
 
-  // Admin can publish a product in custom category GORRAS
+  // Admin can publish a product in custom category GORRAS with embroideryPrices
   await assertSucceeds(
     adminDb.collection("products").doc("prod_gorra_1").set(
-      validProductPayload({ name: "Gorra Azul Apex", category: "GORRAS", sizeStock: { "ÚNICA": 10 } })
+      validProductPayload({
+        name: "Gorra Azul Apex",
+        category: "GORRAS",
+        sizeStock: { "ÚNICA": 10 },
+        embroideryPrices: { "1 bordado": 15, "2 bordados": 18, "3 bordados": 21 }
+      })
     )
   );
   await assertFails(aliceDb.collection("categories").doc("cat_gorras").delete());
   await assertSucceeds(adminDb.collection("categories").doc("cat_gorras").delete());
 });
+
+test("Settings: admin can save embroidery prices; customers can read but cannot write", async () => {
+  const adminDb = testEnv
+    .authenticatedContext(ADMIN_UID, { email: ADMIN_EMAIL, email_verified: true })
+    .firestore();
+  const aliceDb = testEnv
+    .authenticatedContext(ALICE_UID, { email: "alice@example.com", email_verified: true })
+    .firestore();
+
+  const settingsPayload = {
+    prices: { "1 bordado": 15, "2 bordados": 18, "3 bordados": 21, "4 bordados": 24, "5 bordados": 27, "Sin bordado": 12 },
+    updatedAt: new Date(Date.now() - 1000),
+  };
+
+  await assertFails(aliceDb.collection("settings").doc("embroidery_pricing").set(settingsPayload));
+  await assertSucceeds(adminDb.collection("settings").doc("embroidery_pricing").set(settingsPayload));
+  await assertSucceeds(aliceDb.collection("settings").doc("embroidery_pricing").get());
+});
+

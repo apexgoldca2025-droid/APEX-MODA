@@ -297,12 +297,19 @@ fun UnifiedPriceBox(
 @Composable
 fun CompactEmbroiderySelector(
   selectedOption: String,
+  embroideryPrices: Map<String, Double>,
   onOptionSelected: (String) -> Unit,
   enabled: Boolean = true,
   modifier: Modifier = Modifier,
   testTag: String = "embroidery_selector",
 ) {
   var expanded by remember { mutableStateOf(false) }
+  val selectedPrice = embroideryPrices[selectedOption]
+  val selectedLabel = if (selectedPrice != null) {
+    "Bordados: $selectedOption (${formatUsd(selectedPrice)})"
+  } else {
+    "Bordados: $selectedOption"
+  }
 
   Box(modifier = modifier) {
     Surface(
@@ -320,7 +327,7 @@ fun CompactEmbroiderySelector(
         horizontalArrangement = Arrangement.SpaceBetween,
       ) {
         Text(
-          text = "Bordados: $selectedOption",
+          text = selectedLabel,
           fontSize = 12.sp,
           fontWeight = FontWeight.Bold,
           color = MaterialTheme.colorScheme.onSurface,
@@ -342,10 +349,11 @@ fun CompactEmbroiderySelector(
       containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
     ) {
       CAP_EMBROIDERY_OPTIONS.forEach { option ->
+        val optPrice = embroideryPrices[option]
         DropdownMenuItem(
           text = {
             Text(
-              text = option,
+              text = if (optPrice != null) "$option · ${formatUsd(optPrice)}" else option,
               fontSize = 13.sp,
               fontWeight = if (option == selectedOption) FontWeight.Bold else FontWeight.Normal,
               color = if (option == selectedOption) {

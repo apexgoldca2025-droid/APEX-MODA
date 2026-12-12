@@ -158,6 +158,7 @@ private fun AuthenticatedStoreShell(
   val isAdmin by viewModel.isAdmin.collectAsStateWithLifecycle()
   val productsState by viewModel.productsState.collectAsStateWithLifecycle()
   val categories by viewModel.categories.collectAsStateWithLifecycle()
+  val embroideryPrices by viewModel.embroideryPrices.collectAsStateWithLifecycle()
   val bcvRateState by viewModel.bcvRateState.collectAsStateWithLifecycle()
   val salesStats by viewModel.salesStats.collectAsStateWithLifecycle()
   val selectedCategory by viewModel.selectedCategory.collectAsStateWithLifecycle()
@@ -275,6 +276,7 @@ private fun AuthenticatedStoreShell(
           AppTab.STORE -> StorefrontScreen(
             productsState = productsState,
             categories = categories,
+            embroideryPrices = embroideryPrices,
             bcvRateState = bcvRateState,
             selectedCategory = selectedCategory,
             searchQuery = searchQuery,
@@ -292,12 +294,14 @@ private fun AuthenticatedStoreShell(
           AppTab.ADMIN -> AdminDashboardScreen(
             productsState = productsState,
             categories = categories,
+            embroideryPrices = embroideryPrices,
             salesStats = salesStats,
             bcvRateState = bcvRateState,
             isSaving = isSavingAdmin,
             onSaveProduct = viewModel::saveProduct,
             onAddCategory = viewModel::addCategory,
             onDeleteCategory = viewModel::deleteCategory,
+            onSaveEmbroideryPrices = viewModel::saveEmbroideryPrices,
             onQuickUpdatePrice = viewModel::quickUpdatePrice,
             onToggleAvailability = viewModel::toggleAvailability,
             onDeleteProduct = viewModel::deleteProduct,

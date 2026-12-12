@@ -114,6 +114,36 @@ val CAP_EMBROIDERY_OPTIONS = listOf(
   "Sin bordado",
 )
 
+val DEFAULT_EMBROIDERY_PRICES: Map<String, Double> = linkedMapOf(
+  "1 bordado" to 15.0,
+  "2 bordados" to 18.0,
+  "3 bordados" to 21.0,
+  "4 bordados" to 24.0,
+  "5 bordados" to 27.0,
+  "Sin bordado" to 12.0,
+)
+
+fun resolveEffectiveUnitPrice(
+  product: Product,
+  isCap: Boolean,
+  embroideryOption: String?,
+  globalEmbroideryPrices: Map<String, Double> = DEFAULT_EMBROIDERY_PRICES,
+): Double {
+  if (!isCap || embroideryOption.isNullOrBlank()) return product.price
+  val productSpecific = product.embroideryPrices[embroideryOption]
+  if (productSpecific != null && productSpecific >= 0.0) return productSpecific
+  val globalSpecific = globalEmbroideryPrices[embroideryOption]
+  if (globalSpecific != null && globalSpecific >= 0.0) return globalSpecific
+  return product.price
+}
+
+@Keep
+@IgnoreExtraProperties
+data class EmbroiderySettings(
+  val prices: Map<String, Double> = emptyMap(),
+  @ServerTimestamp val updatedAt: Timestamp? = null,
+)
+
 const val BULK_DISCOUNT_MIN_QTY = 6
 const val BULK_DISCOUNT_RATE = 0.10
 
@@ -170,6 +200,7 @@ data class Product(
   val available: Boolean = true,
   val imageKey: String = StudioPhotoPreset.SHIRT_OBSIDIAN.key,
   val sizeStock: Map<String, Long> = emptyMap(),
+  val embroideryPrices: Map<String, Double> = emptyMap(),
   val totalSold: Long = 0L,
   val revenueGenerated: Double = 0.0,
   @ServerTimestamp val createdAt: Timestamp? = null,

@@ -38,6 +38,10 @@
           "type": "object",
           "description": "Map of size label (e.g. S, M, L, XL or 28, 30, 32, 34) to available integer stock."
         },
+        "embroideryPrices": {
+          "type": "object",
+          "description": "Optional map of embroidery option (e.g. 1 bordado, 2 bordados) to unit price in USD."
+        },
         "totalSold": {
           "type": "integer",
           "description": "Cumulative units sold for analytics."
@@ -173,6 +177,16 @@
       },
       "required": ["code", "displayName", "singularName", "defaultSizes", "sortOrder", "createdAt"]
     },
+    "EmbroiderySettings": {
+      "title": "EmbroiderySettings",
+      "description": "Global editable USD pricing per embroidery option for caps.",
+      "type": "object",
+      "properties": {
+        "prices": { "type": "object" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["prices", "updatedAt"]
+    },
     "AdminMarker": {
       "title": "AdminMarker",
       "description": "Marker document indicating an admin UID.",
@@ -198,6 +212,10 @@
     "/orders/{orderId}": {
       "schema": { "$ref": "#/entities/Order" },
       "description": "Customer purchase orders and real-time sales records."
+    },
+    "/settings/{settingId}": {
+      "schema": { "$ref": "#/entities/EmbroiderySettings" },
+      "description": "Storefront settings including editable embroidery pricing."
     },
     "/admins/{uid}": {
       "schema": { "$ref": "#/entities/AdminMarker" },

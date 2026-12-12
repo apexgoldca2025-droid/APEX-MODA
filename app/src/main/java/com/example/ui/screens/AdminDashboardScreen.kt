@@ -78,6 +78,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.data.BcvRateState
+import com.example.data.model.CAP_EMBROIDERY_OPTIONS
+import com.example.data.model.DEFAULT_EMBROIDERY_PRICES
 import com.example.data.model.Order
 import com.example.data.model.OrderStatus
 import com.example.data.model.Product
@@ -108,6 +110,7 @@ import com.example.ui.theme.PriceUsdGreen
 fun AdminDashboardScreen(
   productsState: UiState<List<Product>>,
   categories: List<StoreCategory>,
+  embroideryPrices: Map<String, Double>,
   salesStats: SalesStats,
   bcvRateState: BcvRateState,
   isSaving: Boolean,
@@ -120,10 +123,12 @@ fun AdminDashboardScreen(
     available: Boolean,
     imageKey: String,
     sizeStock: Map<String, Long>,
+    embroideryPrices: Map<String, Double>,
     onSuccess: () -> Unit,
   ) -> Unit,
   onAddCategory: (String) -> Unit,
   onDeleteCategory: (StoreCategory) -> Unit,
+  onSaveEmbroideryPrices: (Map<String, Double>) -> Unit,
   onQuickUpdatePrice: (Product, Double, () -> Unit) -> Unit,
   onToggleAvailability: (Product) -> Unit,
   onDeleteProduct: (Product) -> Unit,
@@ -278,6 +283,14 @@ fun AdminDashboardScreen(
         }
 
         item {
+          EmbroideryPricingManagerCard(
+            embroideryPrices = embroideryPrices,
+            isSaving = isSaving,
+            onSaveEmbroideryPrices = onSaveEmbroideryPrices,
+          )
+        }
+
+        item {
           Button(
             onClick = {
               editingProduct = null
@@ -395,11 +408,12 @@ fun AdminDashboardScreen(
     AdminProductEditorSheet(
       existingProduct = editingProduct,
       categories = categories,
+      globalEmbroideryPrices = embroideryPrices,
       bcvRateState = bcvRateState,
       isSaving = isSaving,
       onDismiss = { showEditor = false },
-      onSave = { id, name, desc, catCode, price, avail, img, sizes ->
-        onSaveProduct(id, name, desc, catCode, price, avail, img, sizes) {
+      onSave = { id, name, desc, catCode, price, avail, img, sizes, embPrices ->
+        onSaveProduct(id, name, desc, catCode, price, avail, img, sizes, embPrices) {
           showEditor = false
         }
       },
@@ -698,6 +712,110 @@ private fun CategoryTabsManagerCard(
             )
           }
         }
+      }
+    }
+  }
+}
+
+@Composable
+private fun EmbroideryPricingManagerCard(
+  embroideryPrices: Map<String, Double>,
+  isSaving: Boolean,
+  onSaveEmbroideryPrices: (Map<String, Double>) -> Unit,
+) {
+  val priceInputs = remember(embroideryPrices) {
+    androidx.compose.runtime.mutableStateMapOf<String, String>().apply {
+      CAP_EMBROIDERY_OPTIONS.forEach { opt ->
+        put(opt, (embroideryPrices[opt] ?: DEFAULT_EMBROIDERY_PRICES[opt] ?: 15.0).toString())
+      }
+    }
+  }
+  var errorMsg by remember { mutableStateOf<String?>(null) }
+
+  Surface(
+    shape = MaterialTheme.shapes.medium,
+    color = MaterialTheme.colorScheme.surface,
+    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+    modifier = Modifier.fillMaxWidth(),
+  ) {
+    Column(
+      modifier = Modifier.padding(14.dp),
+      verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+      Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Text(
+          text = "Precios por Bordados (Gorras)",
+          style = MaterialTheme.typography.titleMedium,
+          fontWeight = FontWeight.Bold,
+          color = MaterialTheme.colorScheme.onSurface,
+        )
+        Text(
+          text = "Define el precio en USD según cuántos bordados lleve la gorra (hasta 10 gorras por solicitud; 6+ con 10% dto.).",
+          style = MaterialTheme.typography.bodySmall,
+          color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+      }
+
+      CAP_EMBROIDERY_OPTIONS.chunked(2).forEach { pair ->
+        Row(
+          modifier = Modifier.fillMaxWidth(),
+          horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+          pair.forEach { option ->
+            OutlinedTextField(
+              value = priceInputs[option] ?: "",
+              onValueChange = {
+                priceInputs[option] = it
+                errorMsg = null
+              },
+              label = { Text(option) },
+              prefix = { Text("$") },
+              singleLine = true,
+              keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+              modifier = Modifier
+                .weight(1f)
+                .testTag("admin_embroidery_input_${option.replace(" ", "_")}"),
+            )
+          }
+          if (pair.size == 1) Spacer(Modifier.weight(1f))
+        }
+      }
+
+      if (errorMsg != null) {
+        Text(
+          text = errorMsg ?: "",
+          style = MaterialTheme.typography.bodySmall,
+          color = CoralSoldOut,
+        )
+      }
+
+      Button(
+        onClick = {
+          val parsedMap = linkedMapOf<String, Double>()
+          var invalid = false
+          CAP_EMBROIDERY_OPTIONS.forEach { opt ->
+            val v = (priceInputs[opt] ?: "").replace(",", ".").toDoubleOrNull()
+            if (v == null || v < 0.0 || v > 100000.0) {
+              invalid = true
+            } else {
+              parsedMap[opt] = v
+            }
+          }
+          if (invalid) {
+            errorMsg = "Ingresa montos válidos en USD para todas las opciones."
+          } else {
+            errorMsg = null
+            onSaveEmbroideryPrices(parsedMap)
+          }
+        },
+        enabled = !isSaving,
+        shape = MaterialTheme.shapes.small,
+        modifier = Modifier
+          .fillMaxWidth()
+          .height(48.dp)
+          .testTag("admin_save_embroidery_prices_button"),
+      ) {
+        Text("Guardar Precios de Bordados", fontWeight = FontWeight.Bold)
       }
     }
   }

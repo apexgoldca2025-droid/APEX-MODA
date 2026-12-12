@@ -9,12 +9,14 @@ import com.example.data.BcvRateState
 import com.example.data.StoreRepository
 import com.example.data.WhatsAppOrderHelper
 import com.example.data.model.CartItem
+import com.example.data.model.DEFAULT_EMBROIDERY_PRICES
 import com.example.data.model.DEFAULT_STORE_CATEGORIES
 import com.example.data.model.Order
 import com.example.data.model.OrderStatus
 import com.example.data.model.Product
 import com.example.data.model.SalesStats
 import com.example.data.model.StoreCategory
+import com.example.data.model.isCapCategory
 import com.example.data.model.totalStock
 import com.google.firebase.firestore.FirebaseFirestoreException
 import kotlinx.coroutines.CancellationException
@@ -68,6 +70,13 @@ class StoreViewModel(
       scope = viewModelScope,
       started = SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS),
       initialValue = DEFAULT_STORE_CATEGORIES,
+    )
+
+  val embroideryPrices: StateFlow<Map<String, Double>> = repository.observeEmbroideryPrices()
+    .stateIn(
+      scope = viewModelScope,
+      started = SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS),
+      initialValue = DEFAULT_EMBROIDERY_PRICES,
     )
 
   val allOrdersState: StateFlow<UiState<List<Order>>> = isAdmin
@@ -206,6 +215,20 @@ class StoreViewModel(
     }
   }
 
+  fun saveEmbroideryPrices(prices: Map<String, Double>) {
+    if (_isSavingAdmin.value) return
+    viewModelScope.launch {
+      _isSavingAdmin.value = true
+      val result = repository.saveEmbroideryPrices(prices)
+      _isSavingAdmin.value = false
+      _snackbarMessage.value = if (result.isSuccess) {
+        "Precios por bordado actualizados."
+      } else {
+        result.exceptionOrNull()?.localizedMessage ?: "No se pudieron guardar los precios por bordado."
+      }
+    }
+  }
+
   fun orderSingleViaWhatsApp(
     context: Context,
     product: Product,
@@ -222,8 +245,11 @@ class StoreViewModel(
       _snackbarMessage.value = "La talla $size está agotada para ${product.name}."
       return
     }
-    val safeQty = quantity.coerceIn(1, stockForSize.toInt())
+    val isCap = isCapCategory(product.category, categories.value, product.name)
+    val maxQty = if (isCap) maxOf(10, stockForSize.toInt()) else stockForSize.toInt()
+    val safeQty = quantity.coerceIn(1, maxQty)
     val activeName = userDisplayName?.takeIf { it.isNotBlank() } ?: "Cliente Apex Moda"
+    val currentEmbroideryPrices = embroideryPrices.value
 
     val message = WhatsAppOrderHelper.buildSingleGarmentMessage(
       product = product,
@@ -232,6 +258,7 @@ class StoreViewModel(
       bcvRateState = _bcvRateState.value,
       categories = categories.value,
       embroideryOption = embroideryOption,
+      globalEmbroideryPrices = currentEmbroideryPrices,
     )
 
     val launched = WhatsAppOrderHelper.openWhatsApp(context, message)
@@ -253,6 +280,7 @@ class StoreViewModel(
         ),
         customerName = activeName,
         customerEmail = accountEmail,
+        globalEmbroideryPrices = currentEmbroideryPrices,
       )
     }
   }
@@ -280,6 +308,7 @@ class StoreViewModel(
     available: Boolean,
     imageKey: String,
     sizeStock: Map<String, Long>,
+    embroideryPrices: Map<String, Double> = emptyMap(),
     onSuccess: () -> Unit = {},
   ) {
     if (_isSavingAdmin.value) return
@@ -294,6 +323,7 @@ class StoreViewModel(
         available = available,
         imageKey = imageKey,
         sizeStock = sizeStock,
+        embroideryPrices = embroideryPrices,
       )
       _isSavingAdmin.value = false
       result.fold(

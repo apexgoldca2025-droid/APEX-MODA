@@ -69,6 +69,7 @@ import com.example.data.model.StoreCategory
 import com.example.data.model.calculateOrderPrice
 import com.example.data.model.firstAvailableSize
 import com.example.data.model.isCapCategory
+import com.example.data.model.resolveEffectiveUnitPrice
 import com.example.data.model.sortedSizeEntries
 import com.example.ui.UiState
 import com.example.ui.components.CompactEmbroiderySelector
@@ -89,6 +90,7 @@ import com.example.ui.theme.WhatsAppGreen
 fun StorefrontScreen(
   productsState: UiState<List<Product>>,
   categories: List<StoreCategory>,
+  embroideryPrices: Map<String, Double>,
   bcvRateState: BcvRateState,
   selectedCategory: String?,
   searchQuery: String,
@@ -215,6 +217,7 @@ fun StorefrontScreen(
               GarmentStoreCard(
                 product = product,
                 categories = categories,
+                globalEmbroideryPrices = embroideryPrices,
                 bcvRateState = bcvRateState,
                 horizontalMode = columns == 1,
                 onOpenPhoto = { onOpenProductPhoto(product) },
@@ -403,6 +406,7 @@ private fun BcvDailyRateBanner(
 private fun GarmentStoreCard(
   product: Product,
   categories: List<StoreCategory>,
+  globalEmbroideryPrices: Map<String, Double>,
   bcvRateState: BcvRateState,
   horizontalMode: Boolean,
   onOpenPhoto: () -> Unit,
@@ -420,15 +424,25 @@ private fun GarmentStoreCard(
   var selectedEmbroidery by remember(product.id, isCap) {
     mutableStateOf(CAP_EMBROIDERY_OPTIONS.first())
   }
+  val resolvedCapPrices = remember(product.embroideryPrices, globalEmbroideryPrices) {
+    globalEmbroideryPrices + product.embroideryPrices
+  }
 
   val selectedStock = selectedSize?.let { product.sizeStock[it] ?: 0L } ?: 0L
-  val maxStock = selectedStock.toInt().coerceAtLeast(1)
+  val maxStock = if (isCap && selectedStock > 0L) {
+    maxOf(10, selectedStock.toInt())
+  } else {
+    selectedStock.toInt().coerceAtLeast(1)
+  }
   val clampedQty = quantity.coerceIn(1, maxStock)
   val canBuy = product.available && selectedSize != null && selectedStock > 0L
-  val priceCalc = remember(product.price, clampedQty) {
-    calculateOrderPrice(product.price, clampedQty)
-  }
   val activeEmbroidery = if (isCap) selectedEmbroidery else null
+  val effectiveUnitPrice = remember(product, isCap, activeEmbroidery, globalEmbroideryPrices) {
+    resolveEffectiveUnitPrice(product, isCap, activeEmbroidery, globalEmbroideryPrices)
+  }
+  val priceCalc = remember(effectiveUnitPrice, clampedQty) {
+    calculateOrderPrice(effectiveUnitPrice, clampedQty)
+  }
 
   Card(
     shape = MaterialTheme.shapes.medium,
@@ -516,6 +530,7 @@ private fun GarmentStoreCard(
         if (isCap) {
           CompactEmbroiderySelector(
             selectedOption = selectedEmbroidery,
+            embroideryPrices = resolvedCapPrices,
             onOptionSelected = { selectedEmbroidery = it },
             enabled = product.available,
             testTag = "card_embroidery_${product.id}",
@@ -626,6 +641,7 @@ private fun GarmentStoreCard(
           if (isCap) {
             CompactEmbroiderySelector(
               selectedOption = selectedEmbroidery,
+              embroideryPrices = resolvedCapPrices,
               onOptionSelected = { selectedEmbroidery = it },
               enabled = product.available,
               testTag = "card_embroidery_${product.id}",

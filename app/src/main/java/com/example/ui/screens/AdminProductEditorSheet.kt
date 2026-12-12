@@ -54,11 +54,14 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.example.data.BcvRateState
+import com.example.data.model.CAP_EMBROIDERY_OPTIONS
+import com.example.data.model.DEFAULT_EMBROIDERY_PRICES
 import com.example.data.model.DEFAULT_STORE_CATEGORIES
 import com.example.data.model.GarmentCategory
 import com.example.data.model.Product
 import com.example.data.model.StoreCategory
 import com.example.data.model.StudioPhotoPreset
+import com.example.data.model.isCapCategory
 import com.example.data.model.suggestDefaultSizesForCategory
 import com.example.ui.components.GarmentImage
 import com.example.ui.components.formatVes
@@ -68,6 +71,7 @@ import com.example.ui.components.formatVes
 fun AdminProductEditorSheet(
   existingProduct: Product?,
   categories: List<StoreCategory>,
+  globalEmbroideryPrices: Map<String, Double>,
   bcvRateState: BcvRateState,
   isSaving: Boolean,
   onDismiss: () -> Unit,
@@ -80,6 +84,7 @@ fun AdminProductEditorSheet(
     available: Boolean,
     imageKey: String,
     sizeStock: Map<String, Long>,
+    embroideryPrices: Map<String, Double>,
   ) -> Unit,
 ) {
   val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
@@ -123,6 +128,19 @@ fun AdminProductEditorSheet(
       }
     }
   }
+
+  val embroideryPriceTexts = remember(existingProduct?.id, globalEmbroideryPrices) {
+    mutableStateMapOf<String, String>().apply {
+      CAP_EMBROIDERY_OPTIONS.forEach { opt ->
+        val p = existingProduct?.embroideryPrices?.get(opt)
+          ?: globalEmbroideryPrices[opt]
+          ?: DEFAULT_EMBROIDERY_PRICES[opt]
+          ?: 15.0
+        put(opt, p.toString())
+      }
+    }
+  }
+  val isCap = isCapCategory(categoryCode, activeCategories, name)
 
   var newSizeInput by remember { mutableStateOf("") }
   var validationError by remember { mutableStateOf<String?>(null) }
@@ -253,6 +271,39 @@ fun AdminProductEditorSheet(
               ),
               modifier = Modifier.testTag("editor_available_switch"),
             )
+          }
+        }
+      }
+
+      if (isCap) {
+        Text(
+          text = "Precios por cantidad de bordados (USD)",
+          style = MaterialTheme.typography.titleSmall,
+          fontWeight = FontWeight.Bold,
+          color = MaterialTheme.colorScheme.onSurface,
+        )
+        CAP_EMBROIDERY_OPTIONS.chunked(2).forEach { pair ->
+          Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+          ) {
+            pair.forEach { option ->
+              OutlinedTextField(
+                value = embroideryPriceTexts[option] ?: "",
+                onValueChange = { next ->
+                  embroideryPriceTexts[option] = next
+                  if (option == "1 bordado") {
+                    priceText = next
+                  }
+                },
+                label = { Text(option) },
+                prefix = { Text("$") },
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                modifier = Modifier.weight(1f),
+              )
+            }
+            if (pair.size == 1) Spacer(Modifier.weight(1f))
           }
         }
       }
@@ -431,9 +482,30 @@ fun AdminProductEditorSheet(
 
       Button(
         onClick = {
-          val parsedPrice = priceText.replace(",", ".").toDoubleOrNull()
+          val parsedEmbroidery = if (isCap) {
+            val map = linkedMapOf<String, Double>()
+            var invalid = false
+            CAP_EMBROIDERY_OPTIONS.forEach { opt ->
+              val v = (embroideryPriceTexts[opt] ?: "").replace(",", ".").toDoubleOrNull()
+              if (v == null || v < 0.0 || v > 100000.0) {
+                invalid = true
+              } else {
+                map[opt] = v
+              }
+            }
+            if (invalid) null else map
+          } else {
+            emptyMap()
+          }
+          val parsedPrice = if (isCap && parsedEmbroidery != null) {
+            parsedEmbroidery["1 bordado"] ?: priceText.replace(",", ".").toDoubleOrNull()
+          } else {
+            priceText.replace(",", ".").toDoubleOrNull()
+          }
           when {
             name.trim().isEmpty() -> validationError = "Ingresa el nombre del producto."
+            isCap && parsedEmbroidery == null ->
+              validationError = "Ingresa precios válidos para todas las opciones de bordado."
             parsedPrice == null || parsedPrice < 0.0 || parsedPrice > 100000.0 ->
               validationError = "Ingresa un precio válido entre 0 y 100,000."
             sizeStockMap.isEmpty() -> validationError = "Agrega al menos una talla."
@@ -448,6 +520,7 @@ fun AdminProductEditorSheet(
                 available,
                 imageKey.trim(),
                 sizeStockMap.toMap(),
+                parsedEmbroidery ?: emptyMap(),
               )
             }
           }

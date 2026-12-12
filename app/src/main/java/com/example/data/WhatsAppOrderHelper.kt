@@ -4,11 +4,14 @@ import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import com.example.data.model.DEFAULT_EMBROIDERY_PRICES
 import com.example.data.model.DEFAULT_STORE_CATEGORIES
 import com.example.data.model.Product
 import com.example.data.model.StoreCategory
 import com.example.data.model.calculateOrderPrice
+import com.example.data.model.isCapCategory
 import com.example.data.model.resolveCategoryLabel
+import com.example.data.model.resolveEffectiveUnitPrice
 import com.example.ui.components.formatBcvRate
 import com.example.ui.components.formatUsd
 import com.example.ui.components.formatVes
@@ -25,8 +28,11 @@ object WhatsAppOrderHelper {
     bcvRateState: BcvRateState,
     categories: List<StoreCategory> = DEFAULT_STORE_CATEGORIES,
     embroideryOption: String? = null,
+    globalEmbroideryPrices: Map<String, Double> = DEFAULT_EMBROIDERY_PRICES,
   ): String {
-    val calc = calculateOrderPrice(product.price, quantity)
+    val isCap = isCapCategory(product.category, categories, product.name)
+    val unitPrice = resolveEffectiveUnitPrice(product, isCap, embroideryOption, globalEmbroideryPrices)
+    val calc = calculateOrderPrice(unitPrice, quantity)
     val categoryLabel = resolveCategoryLabel(product.category, categories, singular = true)
     val embroideryLine = embroideryOption?.takeIf { it.isNotBlank() }?.let {
       "\n*Bordado:* $it"
@@ -47,7 +53,7 @@ object WhatsAppOrderHelper {
       *Categoría:* $categoryLabel
       *Talla:* $size$embroideryLine
       *Cantidad:* $quantity
-      *Precio unitario:* ${formatUsd(product.price)}$discountLine
+      *Precio unitario:* ${formatUsd(unitPrice)}$discountLine
       *Monto total:* ${formatUsd(calc.finalTotalUsd)}$bcvLine
     """.trimIndent()
   }

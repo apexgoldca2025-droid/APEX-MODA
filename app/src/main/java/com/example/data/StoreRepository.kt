@@ -3,6 +3,7 @@ package com.example.data
 import android.content.Context
 import com.example.R
 import com.example.data.model.CartItem
+import com.example.data.model.DEFAULT_EMBROIDERY_PRICES
 import com.example.data.model.DEFAULT_STORE_CATEGORIES
 import com.example.data.model.GarmentCategory
 import com.example.data.model.Order
@@ -11,8 +12,9 @@ import com.example.data.model.Product
 import com.example.data.model.StoreCategory
 import com.example.data.model.StudioPhotoPreset
 import com.example.data.model.calculateOrderPrice
-import com.example.data.model.categoryEnum
+import com.example.data.model.isCapCategory
 import com.example.data.model.normalizeCategoryCode
+import com.example.data.model.resolveEffectiveUnitPrice
 import com.example.data.model.suggestDefaultSizesForCategory
 import com.google.firebase.Firebase
 import com.google.firebase.auth.FirebaseAuth
@@ -97,6 +99,98 @@ class StoreRepository(
           emit(DEFAULT_STORE_CATEGORIES)
         }
     )
+  }
+
+  fun observeEmbroideryPrices(): Flow<Map<String, Double>> = flow {
+    val uid = requireUserId()
+    val path = "settings/$EMBROIDERY_SETTINGS_DOC"
+    emitAll(
+      db.collection("settings").document(EMBROIDERY_SETTINGS_DOC)
+        .snapshots()
+        .map { snapshot ->
+          val rawMap = snapshot.get("prices") as? Map<*, *>
+          if (rawMap == null) {
+            DEFAULT_EMBROIDERY_PRICES
+          } else {
+            val merged = DEFAULT_EMBROIDERY_PRICES.toMutableMap()
+            rawMap.forEach { (k, v) ->
+              val key = k as? String
+              val value = (v as? Number)?.toDouble()
+              if (!key.isNullOrBlank() && value != null && value >= 0.0) {
+                merged[key] = value
+              }
+            }
+            merged.toMap()
+          }
+        }
+        .catch { error ->
+          val firestoreError = generateSequence(error) { it.cause }
+            .filterIsInstance<FirebaseFirestoreException>()
+            .firstOrNull()
+          if (firestoreError == null && error is CancellationException) throw error
+          val exceptionToLog = firestoreError ?: (error as? Exception)
+          if (exceptionToLog != null && auth.currentUser?.uid == uid) {
+            handleFirestoreError(exceptionToLog, OperationType.GET, path)
+          }
+          emit(DEFAULT_EMBROIDERY_PRICES)
+        }
+    )
+  }
+
+  suspend fun saveEmbroideryPrices(prices: Map<String, Double>): Result<Unit> {
+    val path = "settings/$EMBROIDERY_SETTINGS_DOC"
+    return try {
+      requireUserId()
+      val cleanPrices = prices
+        .mapKeys { it.key.trim() }
+        .filterKeys { it.isNotEmpty() }
+        .mapValues { it.value.coerceIn(0.0, 100000.0) }
+      require(cleanPrices.size in 1..10) { "Configura entre 1 y 10 opciones de bordado." }
+
+      val categoriesSnap = db.collection("categories").get().await()
+        .toObjects(StoreCategory::class.java)
+      val productsSnap = db.collection("products").get().await()
+
+      val ops = mutableListOf<(com.google.firebase.firestore.WriteBatch) -> Unit>()
+      ops += { batch ->
+        batch.set(
+          db.collection("settings").document(EMBROIDERY_SETTINGS_DOC),
+          mapOf(
+            "prices" to cleanPrices,
+            "updatedAt" to FieldValue.serverTimestamp(),
+          )
+        )
+      }
+
+      val baseCapPrice = cleanPrices["1 bordado"]
+      productsSnap.documents.forEach { doc ->
+        val prod = doc.toObject(Product::class.java) ?: return@forEach
+        if (isCapCategory(prod.category, categoriesSnap, prod.name)) {
+          ops += { batch ->
+            batch.update(
+              doc.reference,
+              mapOf(
+                "embroideryPrices" to cleanPrices,
+                "price" to (baseCapPrice ?: prod.price),
+                "updatedAt" to FieldValue.serverTimestamp(),
+              )
+            )
+          }
+        }
+      }
+
+      ops.chunked(450).forEach { chunk ->
+        val batch = db.batch()
+        chunk.forEach { applyOp -> applyOp(batch) }
+        batch.commit().await()
+      }
+      Result.success(Unit)
+    } catch (e: CancellationException) {
+      throw e
+    } catch (e: Exception) {
+      handleFirestoreError(e, OperationType.WRITE, path)
+      Result.failure(e)
+    }
   }
 
   suspend fun ensureDefaultCategories(): Result<Unit> {
@@ -341,6 +435,7 @@ class StoreRepository(
     available: Boolean,
     imageKey: String,
     sizeStock: Map<String, Long>,
+    embroideryPrices: Map<String, Double> = emptyMap(),
   ): Result<Unit> {
     val cleanName = name.trim()
     val cleanDesc = description.trim()
@@ -353,6 +448,10 @@ class StoreRepository(
       .mapKeys { it.key.trim().uppercase() }
       .filterKeys { it.isNotEmpty() }
       .mapValues { it.value.coerceAtLeast(0L) }
+    val cleanEmbroidery = embroideryPrices
+      .mapKeys { it.key.trim() }
+      .filterKeys { it.isNotEmpty() }
+      .mapValues { it.value.coerceIn(0.0, 100000.0) }
 
     val targetId = existingProductId?.takeIf { it.isNotBlank() }
     val docPath = if (targetId != null) "products/$targetId" else "products"
@@ -364,38 +463,40 @@ class StoreRepository(
       require(cleanCat.length in 1..40) { "La categoría es inválida." }
       require(price in 0.0..100000.0) { "El precio debe estar entre $0 y $100,000." }
       require(cleanSizes.size in 1..12) { "Debes configurar entre 1 y 12 tallas." }
+      require(cleanEmbroidery.size <= 10) { "Máximo 10 opciones de bordado." }
       require(cleanImageKey.length in 1..300) { "La referencia de imagen es inválida." }
 
       if (targetId == null) {
         val ref = db.collection("products").document()
-        val payload = mapOf(
-          "name" to cleanName,
-          "description" to cleanDesc,
-          "category" to cleanCat,
-          "catalogScope" to "PUBLIC",
-          "price" to price,
-          "available" to available,
-          "imageKey" to cleanImageKey,
-          "sizeStock" to cleanSizes,
-          "totalSold" to 0L,
-          "revenueGenerated" to 0.0,
-          "createdAt" to FieldValue.serverTimestamp(),
-          "updatedAt" to FieldValue.serverTimestamp(),
-        )
+        val payload = buildMap<String, Any> {
+          put("name", cleanName)
+          put("description", cleanDesc)
+          put("category", cleanCat)
+          put("catalogScope", "PUBLIC")
+          put("price", price)
+          put("available", available)
+          put("imageKey", cleanImageKey)
+          put("sizeStock", cleanSizes)
+          if (cleanEmbroidery.isNotEmpty()) put("embroideryPrices", cleanEmbroidery)
+          put("totalSold", 0L)
+          put("revenueGenerated", 0.0)
+          put("createdAt", FieldValue.serverTimestamp())
+          put("updatedAt", FieldValue.serverTimestamp())
+        }
         ref.set(payload).await()
       } else {
-        db.collection("products").document(targetId).update(
-          mapOf(
-            "name" to cleanName,
-            "description" to cleanDesc,
-            "category" to cleanCat,
-            "price" to price,
-            "available" to available,
-            "imageKey" to cleanImageKey,
-            "sizeStock" to cleanSizes,
-            "updatedAt" to FieldValue.serverTimestamp(),
-          )
-        ).await()
+        val updates = buildMap<String, Any> {
+          put("name", cleanName)
+          put("description", cleanDesc)
+          put("category", cleanCat)
+          put("price", price)
+          put("available", available)
+          put("imageKey", cleanImageKey)
+          put("sizeStock", cleanSizes)
+          if (cleanEmbroidery.isNotEmpty()) put("embroideryPrices", cleanEmbroidery)
+          put("updatedAt", FieldValue.serverTimestamp())
+        }
+        db.collection("products").document(targetId).update(updates).await()
       }
       Result.success(Unit)
     } catch (e: CancellationException) {
@@ -542,6 +643,7 @@ class StoreRepository(
     cartItems: List<CartItem>,
     customerName: String,
     customerEmail: String,
+    globalEmbroideryPrices: Map<String, Double> = DEFAULT_EMBROIDERY_PRICES,
   ): Result<String> {
     return try {
       val uid = requireUserId()
@@ -583,14 +685,23 @@ class StoreRepository(
 
           itemsForProduct.forEach { cartItem ->
             val currentStock = mutableSizes[cartItem.size] ?: 0L
-            if (currentStock < cartItem.quantity) {
+            val isCap = isCapCategory(freshProduct.category, productName = freshProduct.name) ||
+              !cartItem.embroideryOption.isNullOrBlank()
+            val maxAllowed = if (isCap && currentStock > 0L) maxOf(10L, currentStock) else currentStock
+            if (currentStock <= 0L || maxAllowed < cartItem.quantity) {
               throw IllegalStateException(
                 "Stock insuficiente para ${freshProduct.name} talla ${cartItem.size}."
               )
             }
-            mutableSizes[cartItem.size] = currentStock - cartItem.quantity
+            mutableSizes[cartItem.size] = (currentStock - cartItem.quantity).coerceAtLeast(0L)
             unitsForProduct += cartItem.quantity
-            val linePrice = calculateOrderPrice(freshProduct.price, cartItem.quantity).finalTotalUsd
+            val effectiveUnitPrice = resolveEffectiveUnitPrice(
+              product = freshProduct,
+              isCap = isCap,
+              embroideryOption = cartItem.embroideryOption,
+              globalEmbroideryPrices = globalEmbroideryPrices,
+            )
+            val linePrice = calculateOrderPrice(effectiveUnitPrice, cartItem.quantity).finalTotalUsd
             computedTotalAmount += linePrice
             revenueForProduct += linePrice
 
@@ -662,5 +773,6 @@ class StoreRepository(
 
   companion object {
     const val BOOTSTRAPPED_ADMIN_EMAIL = "belandrialfredo@gmail.com"
+    const val EMBROIDERY_SETTINGS_DOC = "embroidery_pricing"
   }
 }
