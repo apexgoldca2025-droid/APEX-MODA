@@ -32,7 +32,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
@@ -43,16 +49,115 @@ import coil.compose.AsyncImage
 import com.example.R
 import com.example.data.BcvRateState
 import com.example.data.model.StudioPhotoPreset
+import com.example.ui.theme.AmberContainer
 import com.example.ui.theme.AmberLowStock
 import com.example.ui.theme.CoralContainer
 import com.example.ui.theme.CoralSoldOut
 import com.example.ui.theme.EmeraldAvailable
+import com.example.ui.theme.EmeraldContainer
+import com.example.ui.theme.MarbleBackground
+import com.example.ui.theme.MarbleVeinLight
+import com.example.ui.theme.MarbleVeinSlate
+import com.example.ui.theme.PriceBcvBadgeBg
+import com.example.ui.theme.PriceBcvYellow
 import java.text.DecimalFormat
 import java.text.DecimalFormatSymbols
 import java.text.NumberFormat
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+
+fun Modifier.marbleBackground(): Modifier = this.drawBehind {
+  drawRect(
+    brush = Brush.linearGradient(
+      colors = listOf(
+        Color(0xFFECEFF3),
+        MarbleBackground,
+        Color(0xFFDDE2E8),
+        Color(0xFFE9ECF0),
+      ),
+      start = Offset.Zero,
+      end = Offset(size.width, size.height),
+    )
+  )
+
+  // Soft cloudy marble blooms
+  drawCircle(
+    brush = Brush.radialGradient(
+      colors = listOf(MarbleVeinLight.copy(alpha = 0.55f), Color.Transparent),
+      center = Offset(size.width * 0.22f, size.height * 0.18f),
+      radius = size.maxDimension * 0.45f,
+    ),
+    center = Offset(size.width * 0.22f, size.height * 0.18f),
+    radius = size.maxDimension * 0.45f,
+  )
+  drawCircle(
+    brush = Brush.radialGradient(
+      colors = listOf(MarbleVeinSlate.copy(alpha = 0.18f), Color.Transparent),
+      center = Offset(size.width * 0.78f, size.height * 0.65f),
+      radius = size.maxDimension * 0.50f,
+    ),
+    center = Offset(size.width * 0.78f, size.height * 0.65f),
+    radius = size.maxDimension * 0.50f,
+  )
+
+  // Delicate diagonal marble veins
+  val vein1 = Path().apply {
+    moveTo(0f, size.height * 0.22f)
+    cubicTo(
+      size.width * 0.30f, size.height * 0.15f,
+      size.width * 0.62f, size.height * 0.34f,
+      size.width, size.height * 0.25f,
+    )
+  }
+  drawPath(
+    path = vein1,
+    color = MarbleVeinSlate.copy(alpha = 0.24f),
+    style = Stroke(width = 3.dp.toPx(), cap = StrokeCap.Round),
+  )
+
+  val vein2 = Path().apply {
+    moveTo(0f, size.height * 0.58f)
+    cubicTo(
+      size.width * 0.28f, size.height * 0.66f,
+      size.width * 0.55f, size.height * 0.46f,
+      size.width, size.height * 0.60f,
+    )
+  }
+  drawPath(
+    path = vein2,
+    color = MarbleVeinLight.copy(alpha = 0.65f),
+    style = Stroke(width = 4.dp.toPx(), cap = StrokeCap.Round),
+  )
+
+  val vein3 = Path().apply {
+    moveTo(size.width * 0.12f, 0f)
+    cubicTo(
+      size.width * 0.36f, size.height * 0.35f,
+      size.width * 0.22f, size.height * 0.72f,
+      size.width * 0.48f, size.height,
+    )
+  }
+  drawPath(
+    path = vein3,
+    color = MarbleVeinSlate.copy(alpha = 0.16f),
+    style = Stroke(width = 2.dp.toPx(), cap = StrokeCap.Round),
+  )
+
+  val vein4 = Path().apply {
+    moveTo(size.width * 0.75f, 0f)
+    cubicTo(
+      size.width * 0.62f, size.height * 0.28f,
+      size.width * 0.85f, size.height * 0.62f,
+      size.width * 0.68f, size.height,
+    )
+  }
+  drawPath(
+    path = vein4,
+    color = MarbleVeinSlate.copy(alpha = 0.20f),
+    style = Stroke(width = 2.5.dp.toPx(), cap = StrokeCap.Round),
+  )
+}
 
 fun formatOrderDate(seconds: Long?): String {
   if (seconds == null || seconds <= 0L) return "Reciente"
@@ -92,17 +197,24 @@ fun BcvPriceReferenceText(
   val rate = bcvRateState.rate
   val text = when {
     rate != null && rate > 0.0 -> "Ref. ${formatVes(usdAmount, rate)} (BCV)"
-    bcvRateState.isLoading -> "Calculando ref. Bs. (BCV)..."
+    bcvRateState.isLoading -> "Calculando Bs. BCV..."
     else -> "Ref. BCV no disponible"
   }
-  Text(
-    text = text,
-    style = MaterialTheme.typography.labelSmall,
-    color = MaterialTheme.colorScheme.onSurfaceVariant,
-    maxLines = 1,
-    overflow = TextOverflow.Ellipsis,
+  Surface(
+    shape = RoundedCornerShape(6.dp),
+    color = PriceBcvBadgeBg,
     modifier = modifier,
-  )
+  ) {
+    Text(
+      text = text,
+      style = MaterialTheme.typography.labelSmall,
+      fontWeight = FontWeight.Bold,
+      color = PriceBcvYellow,
+      maxLines = 1,
+      overflow = TextOverflow.Ellipsis,
+      modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+    )
+  }
 }
 
 fun resolvePresetDrawable(imageKey: String): Int? = when (imageKey) {
@@ -170,13 +282,13 @@ fun AvailabilityBadge(
     totalStock <= 5L -> listOf(
       "Últimas $totalStock",
       AmberLowStock,
-      Color(0xFF332609),
+      AmberContainer,
       AmberLowStock,
     )
     else -> listOf(
       "Disponible ($totalStock)",
       EmeraldAvailable,
-      Color(0xFF0E2B1A),
+      EmeraldContainer,
       EmeraldAvailable,
     )
   }
@@ -184,11 +296,11 @@ fun AvailabilityBadge(
   Surface(
     shape = RoundedCornerShape(50),
     color = bgColor as Color,
-    border = BorderStroke(1.dp, (dotColor as Color).copy(alpha = 0.4f)),
+    border = BorderStroke(1.dp, (dotColor as Color).copy(alpha = 0.35f)),
     modifier = modifier,
   ) {
     Row(
-      modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+      modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
       verticalAlignment = Alignment.CenterVertically,
       horizontalArrangement = Arrangement.spacedBy(5.dp),
     ) {
@@ -200,6 +312,7 @@ fun AvailabilityBadge(
       Text(
         text = label as String,
         style = MaterialTheme.typography.labelSmall,
+        fontWeight = FontWeight.Bold,
         color = textColor as Color,
         maxLines = 1,
         overflow = TextOverflow.Ellipsis,
@@ -254,9 +367,9 @@ fun SizeDropdownSelector(
         ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded)
       },
       textStyle = if (compact) {
-        MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold)
+        MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold)
       } else {
-        MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold)
+        MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold)
       },
       colors = OutlinedTextFieldDefaults.colors(
         focusedBorderColor = MaterialTheme.colorScheme.primary,
@@ -291,7 +404,7 @@ fun SizeDropdownSelector(
               Text(
                 text = "Talla $size",
                 style = MaterialTheme.typography.bodyMedium,
-                fontWeight = FontWeight.SemiBold,
+                fontWeight = FontWeight.Bold,
                 color = if (hasStock) {
                   MaterialTheme.colorScheme.onSurface
                 } else {
@@ -301,6 +414,7 @@ fun SizeDropdownSelector(
               Text(
                 text = if (hasStock) "$stock en stock" else "Agotada",
                 style = MaterialTheme.typography.labelSmall,
+                fontWeight = FontWeight.Bold,
                 color = if (hasStock) EmeraldAvailable else CoralSoldOut,
               )
             }

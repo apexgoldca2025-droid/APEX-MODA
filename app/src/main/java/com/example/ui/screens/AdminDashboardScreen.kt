@@ -89,10 +89,15 @@ import com.example.ui.components.formatBcvRate
 import com.example.ui.components.formatOrderDate
 import com.example.ui.components.formatUsd
 import com.example.ui.components.formatVes
+import com.example.ui.theme.BlueContainer
+import com.example.ui.theme.BlueLight
+import com.example.ui.theme.BluePrimary
 import com.example.ui.theme.CoralSoldOut
 import com.example.ui.theme.EmeraldAvailable
-import com.example.ui.theme.GoldLight
-import com.example.ui.theme.GoldPrimary
+import com.example.ui.theme.EmeraldContainer
+import com.example.ui.theme.OnyxBlack
+import com.example.ui.theme.PriceBcvYellow
+import com.example.ui.theme.PriceUsdGreen
 
 @Composable
 fun AdminDashboardScreen(
@@ -473,8 +478,8 @@ private fun AdminBcvRateRow(
 ) {
   Surface(
     shape = MaterialTheme.shapes.small,
-    color = MaterialTheme.colorScheme.surface,
-    border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.28f)),
+    color = OnyxBlack,
+    border = BorderStroke(1.dp, BluePrimary.copy(alpha = 0.55f)),
     modifier = Modifier
       .fillMaxWidth()
       .testTag("admin_bcv_rate_banner"),
@@ -495,7 +500,8 @@ private fun AdminBcvRateRow(
             else -> bcvRateState.errorMessage ?: "Tasa BCV no disponible"
           },
           style = MaterialTheme.typography.labelMedium,
-          color = MaterialTheme.colorScheme.primary,
+          fontWeight = FontWeight.Bold,
+          color = PriceBcvYellow,
           maxLines = 1,
           overflow = TextOverflow.Ellipsis,
         )
@@ -503,7 +509,7 @@ private fun AdminBcvRateRow(
           Text(
             text = "Actualizada ${bcvRateState.updatedAtText} · Reflejo inmediato en tienda",
             style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            color = BlueContainer,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
           )
@@ -519,7 +525,7 @@ private fun AdminBcvRateRow(
         Icon(
           imageVector = Icons.Filled.Refresh,
           contentDescription = "Actualizar tasa BCV",
-          tint = MaterialTheme.colorScheme.primary,
+          tint = BlueLight,
           modifier = Modifier.size(18.dp),
         )
       }
@@ -542,8 +548,8 @@ private fun LivePulseBadge() {
 
   Surface(
     shape = RoundedCornerShape(50),
-    color = Color(0xFF0E2B1A),
-    border = BorderStroke(1.dp, EmeraldAvailable.copy(alpha = 0.5f)),
+    color = EmeraldContainer,
+    border = BorderStroke(1.dp, EmeraldAvailable.copy(alpha = 0.45f)),
   ) {
     Row(
       modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
@@ -672,25 +678,26 @@ private fun LiveStatsOverviewSection(
         val totalCatUnits = (stats.shirtsSold + stats.pantsSold).coerceAtLeast(1L)
         val shirtsRatio = (stats.shirtsSold.toFloat() / totalCatUnits.toFloat()).coerceIn(0f, 1f)
 
+        val trackColor = MaterialTheme.colorScheme.surfaceVariant
         Canvas(
           modifier = Modifier
             .fillMaxWidth()
             .height(14.dp)
         ) {
           drawRoundRect(
-            color = Color(0xFF2B2B36),
+            color = trackColor,
             size = size,
             cornerRadius = CornerRadius(20f, 20f),
           )
           if (stats.shirtsSold + stats.pantsSold > 0L) {
             drawRoundRect(
-              color = GoldPrimary,
+              color = BluePrimary,
               size = Size(width = size.width * shirtsRatio, height = size.height),
               cornerRadius = CornerRadius(20f, 20f),
             )
             if (stats.pantsSold > 0L) {
               drawRoundRect(
-                color = GoldLight.copy(alpha = 0.45f),
+                color = OnyxBlack,
                 topLeft = androidx.compose.ui.geometry.Offset(size.width * shirtsRatio, 0f),
                 size = Size(width = size.width * (1f - shirtsRatio), height = size.height),
                 cornerRadius = CornerRadius(20f, 20f),
@@ -706,12 +713,14 @@ private fun LiveStatsOverviewSection(
           Text(
             text = "Camisas: ${stats.shirtsSold} und. (${formatUsd(stats.shirtsRevenue)})",
             style = MaterialTheme.typography.bodySmall,
-            color = GoldPrimary,
+            fontWeight = FontWeight.Bold,
+            color = BluePrimary,
           )
           Text(
             text = "Pantalones: ${stats.pantsSold} und. (${formatUsd(stats.pantsRevenue)})",
             style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            fontWeight = FontWeight.Bold,
+            color = OnyxBlack,
           )
         }
 
@@ -838,12 +847,24 @@ private fun AdminProductManageCard(
             .size(72.dp)
             .clip(MaterialTheme.shapes.small),
         )
-        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-          Text(
-            text = "${product.categoryEnum().singularName} · ${formatUsd(product.price)}",
-            style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.primary,
-          )
+        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+          Row(
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+          ) {
+            Text(
+              text = product.categoryEnum().singularName,
+              style = MaterialTheme.typography.labelMedium,
+              fontWeight = FontWeight.Bold,
+              color = BluePrimary,
+            )
+            Text(
+              text = "· ${formatUsd(product.price)}",
+              style = MaterialTheme.typography.labelLarge,
+              fontWeight = FontWeight.Bold,
+              color = PriceUsdGreen,
+            )
+          }
           BcvPriceReferenceText(
             usdAmount = product.price,
             bcvRateState = bcvRateState,
@@ -851,6 +872,7 @@ private fun AdminProductManageCard(
           Text(
             text = product.name,
             style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.Bold,
             color = MaterialTheme.colorScheme.onSurface,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
@@ -980,7 +1002,7 @@ private fun AdminOrderCard(
           text = formatUsd(order.totalAmount),
           style = MaterialTheme.typography.titleMedium,
           fontWeight = FontWeight.Bold,
-          color = MaterialTheme.colorScheme.primary,
+          color = PriceUsdGreen,
         )
       }
 

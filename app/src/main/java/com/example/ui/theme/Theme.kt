@@ -3,33 +3,33 @@ package com.example.ui.theme
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
-import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 
-private val ApexDarkColorScheme = darkColorScheme(
-  primary = GoldPrimary,
-  onPrimary = ObsidianBackground,
-  primaryContainer = GoldContainer,
-  onPrimaryContainer = GoldLight,
-  secondary = GoldLight,
-  onSecondary = ObsidianBackground,
-  secondaryContainer = ObsidianElevated,
-  onSecondaryContainer = IvoryText,
-  tertiary = GoldMuted,
-  onTertiary = IvoryText,
-  background = ObsidianBackground,
-  onBackground = IvoryText,
-  surface = ObsidianSurface,
-  onSurface = IvoryText,
-  surfaceVariant = ObsidianSurfaceVariant,
-  onSurfaceVariant = SandstoneMuted,
-  surfaceContainerHigh = ObsidianElevated,
-  outline = WarmBorder,
-  outlineVariant = Color(0xFF28241E),
+private val ApexMarbleLightColorScheme = lightColorScheme(
+  primary = BluePrimary,
+  onPrimary = Color.White,
+  primaryContainer = BlueContainer,
+  onPrimaryContainer = BlueDark,
+  secondary = OnyxBlack,
+  onSecondary = Color.White,
+  secondaryContainer = MarbleSurfaceVariant,
+  onSecondaryContainer = OnyxBlack,
+  tertiary = BlueLight,
+  onTertiary = Color.White,
+  background = MarbleBackground,
+  onBackground = OnyxBlack,
+  surface = MarbleSurface,
+  onSurface = OnyxBlack,
+  surfaceVariant = MarbleSurfaceVariant,
+  onSurfaceVariant = SlateMuted,
+  surfaceContainerHigh = MarbleElevated,
+  outline = MarbleBorder,
+  outlineVariant = MarbleBorderSoft,
   error = CoralSoldOut,
-  onError = ObsidianBackground,
+  onError = Color.White,
   errorContainer = CoralContainer,
   onErrorContainer = CoralSoldOut,
 )
@@ -47,7 +47,7 @@ fun ApexModaTheme(
   content: @Composable () -> Unit,
 ) {
   MaterialTheme(
-    colorScheme = ApexDarkColorScheme,
+    colorScheme = ApexMarbleLightColorScheme,
     typography = ApexTypography,
     shapes = ApexShapes,
     content = content,

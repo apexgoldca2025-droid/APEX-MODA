@@ -60,6 +60,9 @@ import androidx.credentials.CustomCredential
 import androidx.credentials.GetCredentialRequest
 import androidx.credentials.exceptions.GetCredentialCancellationException
 import com.example.R
+import com.example.ui.components.marbleBackground
+import com.example.ui.theme.MarbleBackground
+import com.example.ui.theme.OnyxBlack
 import com.google.android.libraries.identity.googleid.GetGoogleIdOption
 import com.google.android.libraries.identity.googleid.GetSignInWithGoogleOption
 import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential
@@ -213,7 +216,7 @@ fun AuthScreen(
   Box(
     modifier = Modifier
       .fillMaxSize()
-      .background(MaterialTheme.colorScheme.background)
+      .marbleBackground()
   ) {
     Image(
       painter = painterResource(id = R.drawable.img_hero_banner_1797088985173),
@@ -221,7 +224,7 @@ fun AuthScreen(
       contentScale = ContentScale.Crop,
       modifier = Modifier
         .fillMaxWidth()
-        .height(380.dp),
+        .height(340.dp),
     )
     Box(
       modifier = Modifier
@@ -229,9 +232,9 @@ fun AuthScreen(
         .background(
           Brush.verticalGradient(
             colors = listOf(
-              Color.Black.copy(alpha = 0.25f),
-              MaterialTheme.colorScheme.background.copy(alpha = 0.85f),
-              MaterialTheme.colorScheme.background,
+              OnyxBlack.copy(alpha = 0.45f),
+              MarbleBackground.copy(alpha = 0.88f),
+              MarbleBackground.copy(alpha = 0.72f),
             )
           )
         )

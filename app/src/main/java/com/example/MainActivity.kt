@@ -60,6 +60,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
@@ -76,10 +77,15 @@ import com.example.auth.AuthScreen
 import com.example.auth.signOut
 import com.example.data.StoreRepository
 import com.example.ui.StoreViewModel
+import com.example.ui.components.marbleBackground
 import com.example.ui.screens.AdminDashboardScreen
-import com.example.ui.screens.ProductDetailSheet
+import com.example.ui.screens.ProductPhotoDialog
 import com.example.ui.screens.StorefrontScreen
 import com.example.ui.theme.ApexModaTheme
+import com.example.ui.theme.BlueContainer
+import com.example.ui.theme.BlueLight
+import com.example.ui.theme.BluePrimary
+import com.example.ui.theme.OnyxBlack
 import com.google.firebase.Firebase
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.FirebaseUser
@@ -174,9 +180,6 @@ private fun AuthenticatedStoreShell(
   val selectedCategory by viewModel.selectedCategory.collectAsStateWithLifecycle()
   val searchQuery by viewModel.searchQuery.collectAsStateWithLifecycle()
   val selectedProduct by viewModel.selectedProduct.collectAsStateWithLifecycle()
-  val customerName by viewModel.customerName.collectAsStateWithLifecycle()
-  val customerPhone by viewModel.customerPhone.collectAsStateWithLifecycle()
-  val customerAddress by viewModel.customerAddress.collectAsStateWithLifecycle()
   val isSavingAdmin by viewModel.isSavingAdmin.collectAsStateWithLifecycle()
   val snackbarMessage by viewModel.snackbarMessage.collectAsStateWithLifecycle()
 
@@ -203,18 +206,22 @@ private fun AuthenticatedStoreShell(
     selectedTab = AppTab.STORE
   }
 
-  BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+  BoxWithConstraints(
+    modifier = Modifier
+      .fillMaxSize()
+      .marbleBackground()
+  ) {
     val useRail = maxWidth >= 640.dp
     val showNavigation = visibleTabs.size > 1
 
     Scaffold(
-      containerColor = MaterialTheme.colorScheme.background,
+      containerColor = Color.Transparent,
       snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
       topBar = {
         CenterAlignedTopAppBar(
           colors = TopAppBarDefaults.centerAlignedTopAppBarColors(
-            containerColor = MaterialTheme.colorScheme.background,
-            titleContentColor = MaterialTheme.colorScheme.onBackground,
+            containerColor = OnyxBlack,
+            titleContentColor = Color.White,
           ),
           navigationIcon = {
             IconButton(
@@ -226,7 +233,7 @@ private fun AuthenticatedStoreShell(
               Icon(
                 imageVector = Icons.Filled.AccountCircle,
                 contentDescription = "Cuenta",
-                tint = MaterialTheme.colorScheme.primary,
+                tint = BlueLight,
               )
             }
           },
@@ -238,13 +245,14 @@ private fun AuthenticatedStoreShell(
               Icon(
                 imageVector = Icons.Filled.Checkroom,
                 contentDescription = null,
-                tint = MaterialTheme.colorScheme.primary,
+                tint = BlueLight,
                 modifier = Modifier.size(20.dp),
               )
               Text(
                 text = stringResource(R.string.app_name).uppercase(),
                 style = MaterialTheme.typography.titleLarge,
-                color = MaterialTheme.colorScheme.onBackground,
+                fontWeight = FontWeight.Bold,
+                color = Color.White,
               )
             }
           },
@@ -253,7 +261,7 @@ private fun AuthenticatedStoreShell(
       bottomBar = {
         if (showNavigation && !useRail) {
           NavigationBar(
-            containerColor = MaterialTheme.colorScheme.surface,
+            containerColor = OnyxBlack,
             windowInsets = WindowInsets.navigationBars,
           ) {
             visibleTabs.forEach { tab ->
@@ -271,14 +279,15 @@ private fun AuthenticatedStoreShell(
                   Text(
                     text = stringResource(tab.labelRes),
                     style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.Bold,
                   )
                 },
                 colors = NavigationBarItemDefaults.colors(
-                  selectedIconColor = MaterialTheme.colorScheme.onPrimary,
-                  selectedTextColor = MaterialTheme.colorScheme.primary,
-                  indicatorColor = MaterialTheme.colorScheme.primary,
-                  unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                  unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                  selectedIconColor = Color.White,
+                  selectedTextColor = BlueLight,
+                  indicatorColor = BluePrimary,
+                  unselectedIconColor = BlueContainer.copy(alpha = 0.7f),
+                  unselectedTextColor = BlueContainer.copy(alpha = 0.7f),
                 ),
                 modifier = Modifier.testTag(tab.testTag),
               )
@@ -294,7 +303,7 @@ private fun AuthenticatedStoreShell(
       ) {
         if (showNavigation && useRail) {
           NavigationRail(
-            containerColor = MaterialTheme.colorScheme.surface,
+            containerColor = OnyxBlack,
             modifier = Modifier.fillMaxHeight(),
           ) {
             Spacer(Modifier.size(12.dp))
@@ -309,13 +318,18 @@ private fun AuthenticatedStoreShell(
                     contentDescription = stringResource(tab.labelRes),
                   )
                 },
-                label = { Text(stringResource(tab.labelRes)) },
+                label = {
+                  Text(
+                    text = stringResource(tab.labelRes),
+                    fontWeight = FontWeight.Bold,
+                  )
+                },
                 colors = NavigationRailItemDefaults.colors(
-                  selectedIconColor = MaterialTheme.colorScheme.onPrimary,
-                  selectedTextColor = MaterialTheme.colorScheme.primary,
-                  indicatorColor = MaterialTheme.colorScheme.primary,
-                  unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                  unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                  selectedIconColor = Color.White,
+                  selectedTextColor = BlueLight,
+                  indicatorColor = BluePrimary,
+                  unselectedIconColor = BlueContainer.copy(alpha = 0.7f),
+                  unselectedTextColor = BlueContainer.copy(alpha = 0.7f),
                 ),
                 modifier = Modifier.testTag(tab.testTag),
               )
@@ -333,9 +347,9 @@ private fun AuthenticatedStoreShell(
               isAdmin = isAdmin,
               onSelectCategory = viewModel::setCategoryFilter,
               onSearchQueryChange = viewModel::setSearchQuery,
-              onOpenProduct = viewModel::openProductDetail,
-              onRequestViaWhatsApp = { product, size ->
-                viewModel.orderSingleViaWhatsApp(context, product, size, 1)
+              onOpenProductPhoto = viewModel::openProductDetail,
+              onRequestViaWhatsApp = { product, size, qty ->
+                viewModel.orderSingleViaWhatsApp(context, product, size, qty)
               },
               onSeedCatalog = viewModel::seedSampleCatalog,
               onRefreshBcvRate = viewModel::refreshBcvRate,
@@ -361,19 +375,9 @@ private fun AuthenticatedStoreShell(
   }
 
   selectedProduct?.let { product ->
-    ProductDetailSheet(
+    ProductPhotoDialog(
       product = product,
-      bcvRateState = bcvRateState,
-      customerName = customerName,
-      customerPhone = customerPhone,
-      customerAddress = customerAddress,
-      onCustomerNameChange = viewModel::updateCustomerName,
-      onCustomerPhoneChange = viewModel::updateCustomerPhone,
-      onCustomerAddressChange = viewModel::updateCustomerAddress,
       onDismiss = viewModel::closeProductDetail,
-      onOrderViaWhatsApp = { size, qty ->
-        viewModel.orderSingleViaWhatsApp(context, product, size, qty)
-      },
     )
   }
 
@@ -381,7 +385,7 @@ private fun AuthenticatedStoreShell(
     AlertDialog(
       onDismissRequest = { showAccountDialog = false },
       containerColor = MaterialTheme.colorScheme.surface,
-      title = { Text("Cuenta Apex Moda") },
+      title = { Text("Cuenta Apex Moda", fontWeight = FontWeight.Bold) },
       text = {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
           Text(
@@ -404,6 +408,7 @@ private fun AuthenticatedStoreShell(
             Text(
               text = if (isAdmin) "Rol: Administrador" else "Rol: Cliente",
               style = MaterialTheme.typography.labelMedium,
+              fontWeight = FontWeight.Bold,
               color = MaterialTheme.colorScheme.primary,
               modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp),
             )
