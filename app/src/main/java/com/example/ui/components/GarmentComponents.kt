@@ -29,11 +29,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.ContentScale
@@ -46,13 +48,13 @@ import coil.compose.AsyncImage
 import com.example.R
 import com.example.data.BcvRateState
 import com.example.data.model.StudioPhotoPreset
-import com.example.ui.theme.BcvBannerBorder
 import com.example.ui.theme.CoralSoldOut
 import com.example.ui.theme.EmeraldAvailable
 import com.example.ui.theme.MarbleBackground
+import com.example.ui.theme.MarbleBorder
 import com.example.ui.theme.MarbleVeinLight
 import com.example.ui.theme.MarbleVeinSlate
-import com.example.ui.theme.PriceBcvBadgeBg
+import com.example.ui.theme.OnyxBlack
 import com.example.ui.theme.PriceBcvYellow
 import java.text.DecimalFormat
 import java.text.DecimalFormatSymbols
@@ -196,18 +198,64 @@ fun BcvPriceReferenceText(
   }
   Surface(
     shape = RoundedCornerShape(6.dp),
-    color = PriceBcvBadgeBg,
-    border = BorderStroke(1.dp, BcvBannerBorder.copy(alpha = 0.45f)),
-    modifier = modifier,
+    color = Color.Transparent,
+    border = BorderStroke(1.dp, MarbleBorder),
+    modifier = modifier
+      .clip(RoundedCornerShape(6.dp))
+      .drawBehind {
+        drawRect(
+          brush = Brush.linearGradient(
+            colors = listOf(
+              Color(0xFFEDF0F4),
+              Color(0xFFD5DCE4),
+              Color(0xFFE5E7EB),
+            ),
+            start = Offset.Zero,
+            end = Offset(size.width, size.height),
+          )
+        )
+        val vein = Path().apply {
+          moveTo(0f, size.height * 0.72f)
+          cubicTo(
+            size.width * 0.35f, size.height * 0.28f,
+            size.width * 0.65f, size.height * 0.85f,
+            size.width, size.height * 0.30f,
+          )
+        }
+        drawPath(
+          path = vein,
+          color = MarbleVeinSlate.copy(alpha = 0.42f),
+          style = Stroke(width = 1.5.dp.toPx(), cap = StrokeCap.Round),
+        )
+        val lightVein = Path().apply {
+          moveTo(0f, size.height * 0.25f)
+          cubicTo(
+            size.width * 0.4f, size.height * 0.55f,
+            size.width * 0.7f, size.height * 0.15f,
+            size.width, size.height * 0.65f,
+          )
+        }
+        drawPath(
+          path = lightVein,
+          color = MarbleVeinLight.copy(alpha = 0.85f),
+          style = Stroke(width = 1.8.dp.toPx(), cap = StrokeCap.Round),
+        )
+      },
   ) {
     Text(
       text = text,
-      style = MaterialTheme.typography.labelSmall,
+      style = MaterialTheme.typography.labelSmall.copy(
+        shadow = Shadow(
+          color = OnyxBlack.copy(alpha = 0.85f),
+          offset = Offset(1f, 1.5f),
+          blurRadius = 3f,
+        ),
+      ),
       fontWeight = FontWeight.Bold,
       color = PriceBcvYellow,
       maxLines = 1,
       overflow = TextOverflow.Ellipsis,
-      modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp),
+      modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
     )
   }
 }

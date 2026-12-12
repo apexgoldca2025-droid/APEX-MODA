@@ -1,7 +1,6 @@
 package com.example.ui.screens
 
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -32,7 +31,6 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.filled.ZoomIn
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -56,7 +54,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -69,7 +66,6 @@ import com.example.data.BcvRateState
 import com.example.data.model.Product
 import com.example.data.model.StoreCategory
 import com.example.data.model.firstAvailableSize
-import com.example.data.model.resolveCategoryLabel
 import com.example.data.model.sortedSizeEntries
 import com.example.ui.UiState
 import com.example.ui.components.BcvPriceReferenceText
@@ -80,10 +76,8 @@ import com.example.ui.components.formatUsd
 import com.example.ui.theme.BcvBannerBorder
 import com.example.ui.theme.BcvBannerSurface
 import com.example.ui.theme.BlueContainer
-import com.example.ui.theme.BlueLight
 import com.example.ui.theme.BluePrimary
 import com.example.ui.theme.OnWhatsAppGreen
-import com.example.ui.theme.OnyxBlack
 import com.example.ui.theme.PriceBcvYellow
 import com.example.ui.theme.PriceUsdGreen
 import com.example.ui.theme.WhatsAppGreen
@@ -217,7 +211,6 @@ fun StorefrontScreen(
             items(filtered, key = { it.id }) { product ->
               GarmentStoreCard(
                 product = product,
-                categories = categories,
                 bcvRateState = bcvRateState,
                 horizontalMode = columns == 1,
                 onOpenPhoto = { onOpenProductPhoto(product) },
@@ -405,7 +398,6 @@ private fun BcvDailyRateBanner(
 @Composable
 private fun GarmentStoreCard(
   product: Product,
-  categories: List<StoreCategory>,
   bcvRateState: BcvRateState,
   horizontalMode: Boolean,
   onOpenPhoto: () -> Unit,
@@ -422,15 +414,12 @@ private fun GarmentStoreCard(
   val clampedQty = quantity.coerceIn(1, maxStock)
   val canBuy = product.available && selectedSize != null && selectedStock > 0L
   val totalUsd = product.price * clampedQty
-  val categoryLabel = remember(product.category, categories) {
-    resolveCategoryLabel(product.category, categories, singular = true).uppercase()
-  }
 
   Card(
     shape = MaterialTheme.shapes.medium,
-    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.96f)),
-    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
-    elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+    colors = CardDefaults.cardColors(containerColor = Color.Transparent),
+    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.7f)),
+    elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
     modifier = Modifier
       .fillMaxWidth()
       .testTag("product_card_${product.id}"),
@@ -458,53 +447,6 @@ private fun GarmentStoreCard(
               contentDescription = product.name,
               modifier = Modifier.fillMaxSize(),
             )
-            Box(
-              modifier = Modifier
-                .fillMaxSize()
-                .background(
-                  Brush.verticalGradient(
-                    colors = listOf(Color.Transparent, OnyxBlack.copy(alpha = 0.50f))
-                  )
-                )
-            )
-            Surface(
-              shape = RoundedCornerShape(50),
-              color = BluePrimary.copy(alpha = 0.92f),
-              border = BorderStroke(1.dp, BlueLight.copy(alpha = 0.7f)),
-              modifier = Modifier
-                .align(Alignment.TopStart)
-                .padding(6.dp),
-            ) {
-              Text(
-                text = categoryLabel,
-                style = MaterialTheme.typography.labelSmall,
-                fontWeight = FontWeight.Bold,
-                color = Color.White,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp),
-              )
-            }
-            Row(
-              modifier = Modifier
-                .align(Alignment.BottomStart)
-                .padding(6.dp),
-              verticalAlignment = Alignment.CenterVertically,
-              horizontalArrangement = Arrangement.spacedBy(4.dp),
-            ) {
-              Icon(
-                imageVector = Icons.Filled.ZoomIn,
-                contentDescription = "Ampliar foto",
-                tint = Color.White,
-                modifier = Modifier.size(14.dp),
-              )
-              Text(
-                text = "Foto",
-                style = MaterialTheme.typography.labelSmall,
-                fontWeight = FontWeight.Bold,
-                color = Color.White,
-              )
-            }
           }
 
           Column(
@@ -607,59 +549,6 @@ private fun GarmentStoreCard(
             contentDescription = product.name,
             modifier = Modifier.fillMaxSize(),
           )
-          Box(
-            modifier = Modifier
-              .fillMaxSize()
-              .background(
-                Brush.verticalGradient(
-                  colors = listOf(Color.Transparent, OnyxBlack.copy(alpha = 0.45f))
-                )
-              )
-          )
-          Surface(
-            shape = RoundedCornerShape(50),
-            color = BluePrimary.copy(alpha = 0.92f),
-            border = BorderStroke(1.dp, BlueLight.copy(alpha = 0.7f)),
-            modifier = Modifier
-              .align(Alignment.TopStart)
-              .padding(10.dp),
-          ) {
-            Text(
-              text = categoryLabel,
-              style = MaterialTheme.typography.labelSmall,
-              fontWeight = FontWeight.Bold,
-              color = Color.White,
-              maxLines = 1,
-              overflow = TextOverflow.Ellipsis,
-              modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
-            )
-          }
-          Surface(
-            shape = RoundedCornerShape(50),
-            color = BluePrimary.copy(alpha = 0.85f),
-            modifier = Modifier
-              .align(Alignment.BottomEnd)
-              .padding(10.dp),
-          ) {
-            Row(
-              modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
-              verticalAlignment = Alignment.CenterVertically,
-              horizontalArrangement = Arrangement.spacedBy(4.dp),
-            ) {
-              Icon(
-                imageVector = Icons.Filled.ZoomIn,
-                contentDescription = "Ver foto",
-                tint = Color.White,
-                modifier = Modifier.size(14.dp),
-              )
-              Text(
-                text = "Ver foto",
-                style = MaterialTheme.typography.labelSmall,
-                fontWeight = FontWeight.Bold,
-                color = Color.White,
-              )
-            }
-          }
         }
 
         Column(

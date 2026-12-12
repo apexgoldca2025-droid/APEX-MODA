@@ -237,10 +237,9 @@
     }
 
     .card {
-      background: var(--surface);
-      border: 1px solid var(--border);
+      background: transparent;
+      border: 1px solid rgba(100, 116, 139, 0.42);
       border-radius: var(--radius);
-      box-shadow: 0 4px 14px rgba(15, 23, 42, 0.06);
       overflow: hidden;
       display: flex;
       flex-direction: column;
@@ -250,7 +249,7 @@
       position: relative;
       width: 100%;
       aspect-ratio: 4 / 3;
-      background: var(--surface-var);
+      background: transparent;
       cursor: pointer;
       overflow: hidden;
     }
@@ -263,43 +262,6 @@
     }
 
     .card:hover .card-media img { transform: scale(1.03); }
-
-    .media-top {
-      position: absolute;
-      top: 10px;
-      left: 10px;
-      right: 10px;
-      display: flex;
-      justify-content: flex-start;
-      align-items: center;
-      gap: 8px;
-    }
-
-    .media-zoom {
-      position: absolute;
-      bottom: 10px;
-      right: 10px;
-      background: rgba(29, 78, 216, 0.88);
-      color: #ffffff;
-      border: 1px solid rgba(191, 219, 254, 0.7);
-      border-radius: 999px;
-      padding: 4px 10px;
-      font-size: 11px;
-      font-weight: 700;
-    }
-
-    .badge {
-      padding: 4px 10px;
-      border-radius: 999px;
-      font-size: 11px;
-      font-weight: 700;
-    }
-
-    .badge-cat {
-      background: rgba(29, 78, 216, 0.92);
-      border: 1px solid rgba(191, 219, 254, 0.75);
-      color: #ffffff;
-    }
 
     .card-body {
       padding: 14px;
@@ -346,13 +308,18 @@
       color: var(--usd-green);
     }
 
-    /* Bs. Price Frame - Royal Blue instead of Black, Yellow text */
+    /* Bs. Price Frame - Light Gray Marbleized Background, Yellow text */
     .price-bcv {
       font-size: 11px;
       font-weight: 700;
       color: var(--bcv-yellow);
-      background: var(--blue-dark);
-      border: 1px solid rgba(96, 165, 250, 0.45);
+      text-shadow: 0 1px 2px rgba(11, 13, 18, 0.88), 0 0 1px rgba(11, 13, 18, 0.92);
+      background-color: #dce2e9;
+      background-image:
+        url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='60' viewBox='0 0 160 60'%3E%3Cpath d='M-5,44 C45,16 105,52 165,18' fill='none' stroke='%2394a3b8' stroke-opacity='0.45' stroke-width='1.5'/%3E%3Cpath d='M-5,16 C52,36 96,8 165,40' fill='none' stroke='%23ffffff' stroke-opacity='0.85' stroke-width='1.8'/%3E%3C/svg%3E"),
+        linear-gradient(135deg, #edf0f4 0%, #d4dce5 52%, #e5e7eb 100%);
+      background-size: cover;
+      border: 1px solid #94a3b8;
       padding: 3px 8px;
       border-radius: 6px;
       white-space: nowrap;
@@ -993,7 +960,6 @@
 
         const canBuy = p.available && selSize && selStock > 0;
         const totalUsd = p.price * qty;
-        const catLabel = getCategoryLabel(p.category).toUpperCase();
 
         const optionsHtml = Object.entries(p.sizeStock || {}).map(([sz, st]) =>
           `<option value="${sz}" ${sz === selSize ? "selected" : ""}>Talla ${sz}${st <= 0 ? " (Agotada)" : ""}</option>`
@@ -1024,10 +990,6 @@
             <div class="card-top-row">
               <div class="card-media" onclick="openPhotoModal('${p.id}')">
                 <img src="${p.image}" alt="${p.name}" />
-                <div class="media-top">
-                  <span class="badge badge-cat">${catLabel}</span>
-                </div>
-                <span class="media-zoom">Foto</span>
               </div>
               <div class="card-body">
                 <div style="display:flex; justify-content:flex-end;">
@@ -1047,10 +1009,6 @@
           card.innerHTML = `
             <div class="card-media" onclick="openPhotoModal('${p.id}')">
               <img src="${p.image}" alt="${p.name}" />
-              <div class="media-top">
-                <span class="badge badge-cat">${catLabel}</span>
-              </div>
-              <span class="media-zoom">Ver foto</span>
             </div>
             <div class="card-body">
               <div class="card-head">
