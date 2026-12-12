@@ -1,0 +1,13 @@
+<resources>
+    <string name="app_name">Apex Moda</string>
+    <string name="brand_tagline">SASTRERÍA Y MODA CONTEMPORÁNEA</string>
+    <string name="sign_in_with_google">Continuar con Google</string>
+    <string name="tab_store">Tienda</string>
+    <string name="tab_admin">Admin</string>
+    <string name="category_all">Todas</string>
+    <string name="category_shirts">Camisas</string>
+    <string name="category_pants">Pantalones</string>
+    <string name="select_size_label">Seleccionar talla</string>
+    <string name="order_via_whatsapp">Solicitar por WhatsApp</string>
+    <string name="admin_panel_title">Panel Administrador</string>
+</resources>

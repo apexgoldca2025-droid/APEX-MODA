@@ -1,0 +1,489 @@
+package com.example.data
+
+import android.content.Context
+import com.example.R
+import com.example.data.model.CartItem
+import com.example.data.model.GarmentCategory
+import com.example.data.model.Order
+import com.example.data.model.OrderStatus
+import com.example.data.model.Product
+import com.example.data.model.StudioPhotoPreset
+import com.example.data.model.categoryEnum
+import com.google.firebase.Firebase
+import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.auth.auth
+import com.google.firebase.firestore.DocumentSnapshot
+import com.google.firebase.firestore.FieldValue
+import com.google.firebase.firestore.FirebaseFirestore
+import com.google.firebase.firestore.FirebaseFirestoreException
+import com.google.firebase.firestore.snapshots
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.emitAll
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.tasks.await
+
+class StoreRepository(
+  private val db: FirebaseFirestore,
+  private val auth: FirebaseAuth = Firebase.auth,
+) {
+  constructor(context: Context) : this(
+    FirebaseFirestore.getInstance(
+      context.applicationContext.getString(R.string.firestore_database_id)
+    )
+  )
+
+  private fun requireUserId(): String {
+    return auth.currentUser?.uid
+      ?: throw IllegalStateException("Debes iniciar sesión con Google antes de continuar.")
+  }
+
+  fun observeProducts(): Flow<List<Product>> = flow {
+    val uid = requireUserId()
+    val path = "products"
+    emitAll(
+      db.collection(path)
+        .whereEqualTo("catalogScope", "PUBLIC")
+        .snapshots()
+        .map { snapshot ->
+          snapshot.toObjects(
+            Product::class.java,
+            DocumentSnapshot.ServerTimestampBehavior.ESTIMATE
+          ).sortedByDescending { it.createdAt?.seconds ?: 0L }
+        }
+        .catch { error ->
+          val firestoreError = generateSequence(error) { it.cause }
+            .filterIsInstance<FirebaseFirestoreException>()
+            .firstOrNull()
+          if (firestoreError == null && error is CancellationException) throw error
+          val exceptionToLog = firestoreError ?: (error as? Exception)
+          if (exceptionToLog != null && auth.currentUser?.uid == uid) {
+            handleFirestoreError(exceptionToLog, OperationType.LIST, path)
+          }
+          throw error
+        }
+    )
+  }
+
+  fun observeUserOrders(userId: String): Flow<List<Order>> = flow {
+    val uid = requireUserId()
+    check(uid == userId) { "La sesión activa no coincide con el usuario consultado." }
+    val path = "orders"
+    emitAll(
+      db.collection(path)
+        .whereEqualTo("userId", userId)
+        .snapshots()
+        .map { snapshot ->
+          snapshot.toObjects(
+            Order::class.java,
+            DocumentSnapshot.ServerTimestampBehavior.ESTIMATE
+          ).sortedByDescending { it.createdAt?.seconds ?: 0L }
+        }
+        .catch { error ->
+          val firestoreError = generateSequence(error) { it.cause }
+            .filterIsInstance<FirebaseFirestoreException>()
+            .firstOrNull()
+          if (firestoreError == null && error is CancellationException) throw error
+          val exceptionToLog = firestoreError ?: (error as? Exception)
+          if (exceptionToLog != null && auth.currentUser?.uid == uid) {
+            handleFirestoreError(exceptionToLog, OperationType.LIST, path)
+          }
+          throw error
+        }
+    )
+  }
+
+  fun observeAllOrders(): Flow<List<Order>> = flow {
+    val uid = requireUserId()
+    val path = "orders"
+    emitAll(
+      db.collection(path)
+        .snapshots()
+        .map { snapshot ->
+          snapshot.toObjects(
+            Order::class.java,
+            DocumentSnapshot.ServerTimestampBehavior.ESTIMATE
+          ).sortedByDescending { it.createdAt?.seconds ?: 0L }
+        }
+        .catch { error ->
+          val firestoreError = generateSequence(error) { it.cause }
+            .filterIsInstance<FirebaseFirestoreException>()
+            .firstOrNull()
+          if (firestoreError == null && error is CancellationException) throw error
+          val exceptionToLog = firestoreError ?: (error as? Exception)
+          if (exceptionToLog != null && auth.currentUser?.uid == uid) {
+            handleFirestoreError(exceptionToLog, OperationType.LIST, path)
+          }
+          throw error
+        }
+    )
+  }
+
+  suspend fun checkAdminAccess(uid: String, email: String?): Boolean {
+    if (email.equals(BOOTSTRAPPED_ADMIN_EMAIL, ignoreCase = true) && auth.currentUser?.isEmailVerified == true) {
+      return true
+    }
+    return try {
+      val doc = db.collection("admins").document(uid).get().await()
+      doc.exists()
+    } catch (e: CancellationException) {
+      throw e
+    } catch (e: Exception) {
+      handleFirestoreError(e, OperationType.GET, "admins/$uid")
+      false
+    }
+  }
+
+  suspend fun seedInitialCatalog(): Result<Unit> {
+    return try {
+      requireUserId()
+      val batch = db.batch()
+      val initialGarments = listOf(
+        mapOf(
+          "name" to "Camisa Obsidian Sastrería",
+          "description" to "Camisa de corte slim en algodón egipcio negro mate con puños franceses y botones en tono oro cepillado.",
+          "category" to GarmentCategory.CAMISA.code,
+          "catalogScope" to "PUBLIC",
+          "price" to 89.0,
+          "available" to true,
+          "imageKey" to StudioPhotoPreset.SHIRT_OBSIDIAN.key,
+          "sizeStock" to mapOf("S" to 5L, "M" to 9L, "L" to 7L, "XL" to 4L),
+          "totalSold" to 0L,
+          "revenueGenerated" to 0.0,
+          "createdAt" to FieldValue.serverTimestamp(),
+          "updatedAt" to FieldValue.serverTimestamp(),
+        ),
+        mapOf(
+          "name" to "Camisa Lino Marfil Imperial",
+          "description" to "Tejido fresco de lino y seda en tono marfil con cuello italiano y caída estructurada para uso casual o formal.",
+          "category" to GarmentCategory.CAMISA.code,
+          "catalogScope" to "PUBLIC",
+          "price" to 78.0,
+          "available" to true,
+          "imageKey" to StudioPhotoPreset.SHIRT_IVORY.key,
+          "sizeStock" to mapOf("S" to 6L, "M" to 10L, "L" to 6L, "XL" to 3L),
+          "totalSold" to 0L,
+          "revenueGenerated" to 0.0,
+          "createdAt" to FieldValue.serverTimestamp(),
+          "updatedAt" to FieldValue.serverTimestamp(),
+        ),
+        mapOf(
+          "name" to "Pantalón Sastre Carbón",
+          "description" to "Pantalón de vestir con pinzas frontales en lana fría gris carbón, tiro medio y ajuste impecable.",
+          "category" to GarmentCategory.PANTALON.code,
+          "catalogScope" to "PUBLIC",
+          "price" to 115.0,
+          "available" to true,
+          "imageKey" to StudioPhotoPreset.PANTS_CHARCOAL.key,
+          "sizeStock" to mapOf("28" to 4L, "30" to 7L, "32" to 8L, "34" to 5L, "36" to 3L),
+          "totalSold" to 0L,
+          "revenueGenerated" to 0.0,
+          "createdAt" to FieldValue.serverTimestamp(),
+          "updatedAt" to FieldValue.serverTimestamp(),
+        ),
+        mapOf(
+          "name" to "Pantalón Chino Arena",
+          "description" to "Chino entallado en gabardina elástica color arena cálido con botón dorado en pretina y acabados premium.",
+          "category" to GarmentCategory.PANTALON.code,
+          "catalogScope" to "PUBLIC",
+          "price" to 96.0,
+          "available" to true,
+          "imageKey" to StudioPhotoPreset.PANTS_SAND.key,
+          "sizeStock" to mapOf("28" to 5L, "30" to 8L, "32" to 6L, "34" to 4L, "36" to 2L),
+          "totalSold" to 0L,
+          "revenueGenerated" to 0.0,
+          "createdAt" to FieldValue.serverTimestamp(),
+          "updatedAt" to FieldValue.serverTimestamp(),
+        ),
+      )
+
+      initialGarments.forEachIndexed { index, payload ->
+        val ref = db.collection("products").document("apex_inicial_${index + 1}")
+        batch.set(ref, payload)
+      }
+      batch.commit().await()
+      Result.success(Unit)
+    } catch (e: CancellationException) {
+      throw e
+    } catch (e: Exception) {
+      handleFirestoreError(e, OperationType.WRITE, "products")
+      Result.failure(e)
+    }
+  }
+
+  suspend fun saveProduct(
+    existingProductId: String?,
+    name: String,
+    description: String,
+    category: GarmentCategory,
+    price: Double,
+    available: Boolean,
+    imageKey: String,
+    sizeStock: Map<String, Long>,
+  ): Result<Unit> {
+    val cleanName = name.trim()
+    val cleanDesc = description.trim()
+    val cleanImageKey = imageKey.trim().ifEmpty {
+      if (category == GarmentCategory.CAMISA) StudioPhotoPreset.SHIRT_OBSIDIAN.key
+      else StudioPhotoPreset.PANTS_CHARCOAL.key
+    }
+    val cleanSizes = sizeStock
+      .mapKeys { it.key.trim().uppercase() }
+      .filterKeys { it.isNotEmpty() }
+      .mapValues { it.value.coerceAtLeast(0L) }
+
+    val targetId = existingProductId?.takeIf { it.isNotBlank() }
+    val docPath = if (targetId != null) "products/$targetId" else "products"
+
+    return try {
+      requireUserId()
+      require(cleanName.length in 1..80) { "El nombre debe tener entre 1 y 80 caracteres." }
+      require(cleanDesc.length <= 400) { "La descripción no puede superar 400 caracteres." }
+      require(price in 0.0..100000.0) { "El precio debe estar entre $0 y $100,000." }
+      require(cleanSizes.size in 1..12) { "Debes configurar entre 1 y 12 tallas." }
+      require(cleanImageKey.length in 1..300) { "La referencia de imagen es inválida." }
+
+      if (targetId == null) {
+        val ref = db.collection("products").document()
+        val payload = mapOf(
+          "name" to cleanName,
+          "description" to cleanDesc,
+          "category" to category.code,
+          "catalogScope" to "PUBLIC",
+          "price" to price,
+          "available" to available,
+          "imageKey" to cleanImageKey,
+          "sizeStock" to cleanSizes,
+          "totalSold" to 0L,
+          "revenueGenerated" to 0.0,
+          "createdAt" to FieldValue.serverTimestamp(),
+          "updatedAt" to FieldValue.serverTimestamp(),
+        )
+        ref.set(payload).await()
+      } else {
+        db.collection("products").document(targetId).update(
+          mapOf(
+            "name" to cleanName,
+            "description" to cleanDesc,
+            "category" to category.code,
+            "price" to price,
+            "available" to available,
+            "imageKey" to cleanImageKey,
+            "sizeStock" to cleanSizes,
+            "updatedAt" to FieldValue.serverTimestamp(),
+          )
+        ).await()
+      }
+      Result.success(Unit)
+    } catch (e: CancellationException) {
+      throw e
+    } catch (e: Exception) {
+      handleFirestoreError(
+        e,
+        if (targetId == null) OperationType.CREATE else OperationType.UPDATE,
+        docPath
+      )
+      Result.failure(e)
+    }
+  }
+
+  suspend fun quickToggleAvailability(productId: String, available: Boolean): Result<Unit> {
+    val path = "products/$productId"
+    return try {
+      requireUserId()
+      require(productId.isNotBlank()) { "ID de prenda inválido." }
+      db.collection("products").document(productId).update(
+        mapOf(
+          "available" to available,
+          "updatedAt" to FieldValue.serverTimestamp(),
+        )
+      ).await()
+      Result.success(Unit)
+    } catch (e: CancellationException) {
+      throw e
+    } catch (e: Exception) {
+      handleFirestoreError(e, OperationType.UPDATE, path)
+      Result.failure(e)
+    }
+  }
+
+  suspend fun quickUpdatePrice(productId: String, newPrice: Double): Result<Unit> {
+    val path = "products/$productId"
+    return try {
+      requireUserId()
+      require(productId.isNotBlank()) { "ID de prenda inválido." }
+      require(newPrice in 0.0..100000.0) { "El precio debe estar entre $0 y $100,000." }
+      db.collection("products").document(productId).update(
+        mapOf(
+          "price" to newPrice,
+          "updatedAt" to FieldValue.serverTimestamp(),
+        )
+      ).await()
+      Result.success(Unit)
+    } catch (e: CancellationException) {
+      throw e
+    } catch (e: Exception) {
+      handleFirestoreError(e, OperationType.UPDATE, path)
+      Result.failure(e)
+    }
+  }
+
+  suspend fun deleteProduct(productId: String): Result<Unit> {
+    val path = "products/$productId"
+    return try {
+      requireUserId()
+      require(productId.isNotBlank()) { "ID de prenda inválido." }
+      db.collection("products").document(productId).delete().await()
+      Result.success(Unit)
+    } catch (e: CancellationException) {
+      throw e
+    } catch (e: Exception) {
+      handleFirestoreError(e, OperationType.DELETE, path)
+      Result.failure(e)
+    }
+  }
+
+  suspend fun updateOrderStatus(orderId: String, status: OrderStatus): Result<Unit> {
+    val path = "orders/$orderId"
+    return try {
+      requireUserId()
+      require(orderId.isNotBlank()) { "ID de pedido inválido." }
+      db.collection("orders").document(orderId).update(
+        mapOf(
+          "status" to status.code,
+          "updatedAt" to FieldValue.serverTimestamp(),
+        )
+      ).await()
+      Result.success(Unit)
+    } catch (e: CancellationException) {
+      throw e
+    } catch (e: Exception) {
+      handleFirestoreError(e, OperationType.UPDATE, path)
+      Result.failure(e)
+    }
+  }
+
+  suspend fun placeOrder(
+    cartItems: List<CartItem>,
+    customerName: String,
+    customerEmail: String,
+  ): Result<String> {
+    return try {
+      val uid = requireUserId()
+      require(cartItems.isNotEmpty()) { "Tu bolsa de compras está vacía." }
+      val totalUnits = cartItems.sumOf { it.quantity.toLong() }
+      require(totalUnits in 1L..100L) { "El pedido debe incluir entre 1 y 100 prendas." }
+
+      val groupedByProduct = cartItems.groupBy { it.product.id }
+      val orderRef = db.collection("orders").document()
+
+      db.runTransaction { transaction ->
+        // Firestore transactions require all reads before any writes
+        val snapshots = groupedByProduct.keys.associateWith { productId ->
+          val ref = db.collection("products").document(productId)
+          ref to transaction.get(ref)
+        }
+
+        var computedTotalAmount = 0.0
+        var shirtsCount = 0L
+        var pantsCount = 0L
+        var shirtsRevenue = 0.0
+        var pantsRevenue = 0.0
+        val summaryParts = mutableListOf<String>()
+        val sizeTags = mutableListOf<String>()
+
+        groupedByProduct.forEach { (productId, itemsForProduct) ->
+          val (productRef, snap) = snapshots.getValue(productId)
+          val freshProduct = snap.toObject(Product::class.java)
+            ?: throw IllegalStateException("Una de las prendas ya no existe en el catálogo.")
+          if (!freshProduct.available) {
+            throw IllegalStateException("${freshProduct.name} no está disponible actualmente.")
+          }
+
+          val mutableSizes = freshProduct.sizeStock.toMutableMap()
+          var unitsForProduct = 0L
+
+          itemsForProduct.forEach { cartItem ->
+            val currentStock = mutableSizes[cartItem.size] ?: 0L
+            if (currentStock < cartItem.quantity) {
+              throw IllegalStateException(
+                "Stock insuficiente para ${freshProduct.name} talla ${cartItem.size} (quedan $currentStock)."
+              )
+            }
+            mutableSizes[cartItem.size] = currentStock - cartItem.quantity
+            unitsForProduct += cartItem.quantity
+            val linePrice = freshProduct.price * cartItem.quantity
+            computedTotalAmount += linePrice
+
+            if (freshProduct.categoryEnum() == GarmentCategory.CAMISA) {
+              shirtsCount += cartItem.quantity
+              shirtsRevenue += linePrice
+            } else {
+              pantsCount += cartItem.quantity
+              pantsRevenue += linePrice
+            }
+
+            summaryParts += "${freshProduct.name} (${cartItem.size}) x${cartItem.quantity}"
+            if (sizeTags.size < 20) {
+              sizeTags += cartItem.size
+            }
+          }
+
+          val revenueForProduct = freshProduct.price * unitsForProduct
+          transaction.update(
+            productRef,
+            mapOf(
+              "sizeStock" to mutableSizes,
+              "totalSold" to (freshProduct.totalSold + unitsForProduct),
+              "revenueGenerated" to (freshProduct.revenueGenerated + revenueForProduct),
+              "updatedAt" to FieldValue.serverTimestamp(),
+            )
+          )
+        }
+
+        val primaryCategory = when {
+          shirtsCount > 0L && pantsCount > 0L -> "MIXTO"
+          pantsCount > 0L -> GarmentCategory.PANTALON.code
+          else -> GarmentCategory.CAMISA.code
+        }
+
+        val safeSummary = summaryParts.joinToString(", ").take(400)
+        val safeName = customerName.trim().ifEmpty { "Cliente Apex" }.take(80)
+        val safeEmail = customerEmail.trim().take(120)
+
+        val orderPayload = mapOf(
+          "userId" to uid,
+          "customerName" to safeName,
+          "customerEmail" to safeEmail,
+          "itemsSummary" to safeSummary,
+          "sizeTags" to sizeTags.take(20),
+          "primaryCategory" to primaryCategory,
+          "totalUnits" to totalUnits,
+          "totalAmount" to computedTotalAmount,
+          "shirtsCount" to shirtsCount,
+          "pantsCount" to pantsCount,
+          "shirtsRevenue" to shirtsRevenue,
+          "pantsRevenue" to pantsRevenue,
+          "status" to OrderStatus.COMPLETADO.code,
+          "createdAt" to FieldValue.serverTimestamp(),
+          "updatedAt" to FieldValue.serverTimestamp(),
+        )
+        transaction.set(orderRef, orderPayload)
+        orderRef.id
+      }.await()
+
+      Result.success(orderRef.id)
+    } catch (e: CancellationException) {
+      throw e
+    } catch (e: Exception) {
+      handleFirestoreError(e, OperationType.WRITE, "orders")
+      Result.failure(e)
+    }
+  }
+
+  companion object {
+    const val BOOTSTRAPPED_ADMIN_EMAIL = "belandrialfredo@gmail.com"
+  }
+}

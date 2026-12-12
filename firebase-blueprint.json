@@ -1,0 +1,191 @@
+{
+  "entities": {
+    "Product": {
+      "title": "Product",
+      "description": "Clothing item (shirt or pants) in the Apex Moda catalog with per-size inventory.",
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "description": "Garment display name (1-80 chars)."
+        },
+        "description": {
+          "type": "string",
+          "description": "Garment fabric and fit description (0-400 chars)."
+        },
+        "category": {
+          "type": "string",
+          "enum": ["CAMISA", "PANTALON"],
+          "description": "Garment category."
+        },
+        "catalogScope": {
+          "type": "string",
+          "enum": ["PUBLIC"],
+          "description": "Catalog visibility scope for query alignment."
+        },
+        "price": {
+          "type": "number",
+          "description": "Unit price in USD."
+        },
+        "available": {
+          "type": "boolean",
+          "description": "Whether the garment is enabled for sale."
+        },
+        "imageKey": {
+          "type": "string",
+          "description": "Preset studio photo key or HTTPS image URL."
+        },
+        "sizeStock": {
+          "type": "object",
+          "description": "Map of size label (e.g. S, M, L, XL or 28, 30, 32, 34) to available integer stock."
+        },
+        "totalSold": {
+          "type": "integer",
+          "description": "Cumulative units sold for analytics."
+        },
+        "revenueGenerated": {
+          "type": "number",
+          "description": "Cumulative revenue generated for this garment."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp on creation (FieldValue.serverTimestamp())."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp on last update (FieldValue.serverTimestamp())."
+        }
+      },
+      "required": [
+        "name",
+        "description",
+        "category",
+        "catalogScope",
+        "price",
+        "available",
+        "imageKey",
+        "sizeStock",
+        "totalSold",
+        "revenueGenerated",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Order": {
+      "title": "Order",
+      "description": "Customer clothing order used for order history and real-time admin sales statistics.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Authenticated buyer Firebase UID."
+        },
+        "customerName": {
+          "type": "string",
+          "description": "Buyer display name."
+        },
+        "customerEmail": {
+          "type": "string",
+          "description": "Buyer email address."
+        },
+        "itemsSummary": {
+          "type": "string",
+          "description": "Human-readable summary of garments, sizes, and quantities."
+        },
+        "sizeTags": {
+          "type": "array",
+          "description": "Bounded list of purchased size labels (e.g. M, 32)."
+        },
+        "primaryCategory": {
+          "type": "string",
+          "enum": ["CAMISA", "PANTALON", "MIXTO"],
+          "description": "Category classification of the order."
+        },
+        "totalUnits": {
+          "type": "integer",
+          "description": "Total garments in this order."
+        },
+        "totalAmount": {
+          "type": "number",
+          "description": "Total order amount in USD."
+        },
+        "shirtsCount": {
+          "type": "integer",
+          "description": "Number of shirts in this order."
+        },
+        "pantsCount": {
+          "type": "integer",
+          "description": "Number of pants in this order."
+        },
+        "shirtsRevenue": {
+          "type": "number",
+          "description": "Revenue from shirts in this order."
+        },
+        "pantsRevenue": {
+          "type": "number",
+          "description": "Revenue from pants in this order."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["COMPLETADO", "EN_CAMINO", "ENTREGADO", "CANCELADO"],
+          "description": "Order fulfillment status."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp on creation (FieldValue.serverTimestamp())."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp on last update (FieldValue.serverTimestamp())."
+        }
+      },
+      "required": [
+        "userId",
+        "customerName",
+        "customerEmail",
+        "itemsSummary",
+        "sizeTags",
+        "primaryCategory",
+        "totalUnits",
+        "totalAmount",
+        "shirtsCount",
+        "pantsCount",
+        "shirtsRevenue",
+        "pantsRevenue",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "AdminMarker": {
+      "title": "AdminMarker",
+      "description": "Marker document indicating an admin UID.",
+      "type": "object",
+      "properties": {
+        "role": {
+          "type": "string",
+          "enum": ["ADMIN"]
+        }
+      },
+      "required": ["role"]
+    }
+  },
+  "firestore": {
+    "/products/{productId}": {
+      "schema": { "$ref": "#/entities/Product" },
+      "description": "Storefront clothing catalog of shirts and pants."
+    },
+    "/orders/{orderId}": {
+      "schema": { "$ref": "#/entities/Order" },
+      "description": "Customer purchase orders and real-time sales records."
+    },
+    "/admins/{uid}": {
+      "schema": { "$ref": "#/entities/AdminMarker" },
+      "description": "Admin role marker documents (read-only by owner)."
+    }
+  }
+}

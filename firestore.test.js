@@ -1,0 +1,198 @@
+const {
+  initializeTestEnvironment,
+  assertFails,
+  assertSucceeds,
+} = require("@firebase/rules-unit-testing");
+const { test, before, after, beforeEach } = require("node:test");
+const fs = require("node:fs");
+
+let testEnv;
+const PROJECT_ID = process.env.GCP_PROJECT || "demo-no-project";
+const ADMIN_UID = "admin_alfredo";
+const ADMIN_EMAIL = "belandrialfredo@gmail.com";
+const ALICE_UID = "alice_123";
+const BOB_UID = "bob_456";
+
+const [emulatorHost, emulatorPortStr] = (process.env.FIRESTORE_EMULATOR_HOST || "127.0.0.1:8085").split(":");
+const emulatorPort = parseInt(emulatorPortStr, 10);
+
+function validProductPayload(overrides = {}) {
+  const now = new Date(Date.now() - 2000);
+  return {
+    name: "Camisa Obsidian Sastrería",
+    description: "Algodón egipcio negro con botones dorados.",
+    category: "CAMISA",
+    catalogScope: "PUBLIC",
+    price: 89.0,
+    available: true,
+    imageKey: "shirt_obsidian",
+    sizeStock: { S: 4, M: 8, L: 6, XL: 2 },
+    totalSold: 0,
+    revenueGenerated: 0.0,
+    createdAt: now,
+    updatedAt: now,
+    ...overrides,
+  };
+}
+
+function validOrderPayload(uid, overrides = {}) {
+  const now = new Date(Date.now() - 2000);
+  return {
+    userId: uid,
+    customerName: "Alice",
+    customerEmail: "alice@example.com",
+    itemsSummary: "Camisa Obsidian Sastrería (M) x1",
+    sizeTags: ["M"],
+    primaryCategory: "CAMISA",
+    totalUnits: 1,
+    totalAmount: 89.0,
+    shirtsCount: 1,
+    pantsCount: 0,
+    shirtsRevenue: 89.0,
+    pantsRevenue: 0.0,
+    status: "COMPLETADO",
+    createdAt: now,
+    updatedAt: now,
+    ...overrides,
+  };
+}
+
+before(async () => {
+  const rules = fs.readFileSync("./firestore.rules", "utf8");
+  testEnv = await initializeTestEnvironment({
+    projectId: PROJECT_ID,
+    firestore: {
+      rules,
+      host: emulatorHost,
+      port: emulatorPort,
+    },
+  });
+});
+
+after(async () => {
+  if (testEnv) {
+    await testEnv.cleanup();
+  }
+});
+
+beforeEach(async () => {
+  if (testEnv) {
+    await testEnv.clearFirestore();
+  }
+});
+
+test("Unauthenticated user: cannot read or write products or orders", async () => {
+  const unauthDb = testEnv.unauthenticatedContext().firestore();
+  await assertFails(unauthDb.collection("products").where("catalogScope", "==", "PUBLIC").get());
+  await assertFails(unauthDb.collection("products").doc("prod_1").set(validProductPayload()));
+  await assertFails(unauthDb.collection("orders").where("userId", "==", ALICE_UID).get());
+  await assertFails(unauthDb.collection("orders").doc("ord_1").set(validOrderPayload(ALICE_UID)));
+});
+
+test("Admin: can create, update sizes/prices/availability, and delete products; rejects @DocumentId field", async () => {
+  const adminDb = testEnv
+    .authenticatedContext(ADMIN_UID, { email: ADMIN_EMAIL, email_verified: true })
+    .firestore();
+
+  await assertSucceeds(adminDb.collection("products").doc("prod_camisa_1").set(validProductPayload()));
+
+  // Partial update of price, availability, and sizeStock
+  await assertSucceeds(
+    adminDb.collection("products").doc("prod_camisa_1").update({
+      price: 95.0,
+      available: false,
+      sizeStock: { S: 10, M: 12, L: 5, XL: 0 },
+      updatedAt: new Date(Date.now() - 500),
+    })
+  );
+
+  // Reject immutable createdAt modification
+  await assertFails(
+    adminDb.collection("products").doc("prod_camisa_1").update({
+      createdAt: new Date(Date.now() - 500),
+      updatedAt: new Date(Date.now() - 500),
+    })
+  );
+
+  // Reject ghost 'id' field in create payload
+  await assertFails(
+    adminDb.collection("products").doc("prod_camisa_2").set(validProductPayload({ id: "prod_camisa_2" }))
+  );
+
+  // Admin can delete product
+  await assertSucceeds(adminDb.collection("products").doc("prod_camisa_1").delete());
+});
+
+test("Spoofed unverified admin email is rejected", async () => {
+  const spoofDb = testEnv
+    .authenticatedContext("spoof_uid", { email: ADMIN_EMAIL, email_verified: false })
+    .firestore();
+
+  await assertFails(spoofDb.collection("products").doc("prod_spoof").set(validProductPayload()));
+});
+
+test("Customer: can query scoped catalog and complete purchase batch, cannot tamper price or delete products", async () => {
+  await testEnv.withSecurityRulesDisabled(async (ctx) => {
+    await ctx.firestore().collection("products").doc("prod_1").set(validProductPayload());
+  });
+
+  const aliceDb = testEnv.authenticatedContext(ALICE_UID, { email: "alice@example.com", email_verified: true }).firestore();
+
+  // Scoped catalog query succeeds; unfiltered query fails
+  await assertSucceeds(aliceDb.collection("products").where("catalogScope", "==", "PUBLIC").get());
+  await assertFails(aliceDb.collection("products").get());
+
+  // Customer cannot create or delete products
+  await assertFails(aliceDb.collection("products").doc("prod_2").set(validProductPayload()));
+  await assertFails(aliceDb.collection("products").doc("prod_1").delete());
+
+  // Customer cannot tamper with price
+  await assertFails(
+    aliceDb.collection("products").doc("prod_1").update({
+      price: 1.0,
+      updatedAt: new Date(Date.now() - 500),
+    })
+  );
+
+  // Customer can submit valid order and purchase stock update
+  await assertSucceeds(
+    aliceDb.collection("orders").doc("ord_alice_1").set(validOrderPayload(ALICE_UID))
+  );
+  await assertSucceeds(
+    aliceDb.collection("products").doc("prod_1").update({
+      sizeStock: { S: 4, M: 7, L: 6, XL: 2 },
+      totalSold: 1,
+      revenueGenerated: 89.0,
+      updatedAt: new Date(Date.now() - 500),
+    })
+  );
+});
+
+test("Orders isolation: customer can only read own orders; admin can list all orders and update status", async () => {
+  await testEnv.withSecurityRulesDisabled(async (ctx) => {
+    await ctx.firestore().collection("orders").doc("ord_bob").set(validOrderPayload(BOB_UID));
+    await ctx.firestore().collection("orders").doc("ord_alice").set(validOrderPayload(ALICE_UID));
+  });
+
+  const aliceDb = testEnv.authenticatedContext(ALICE_UID, { email: "alice@example.com", email_verified: true }).firestore();
+  const adminDb = testEnv.authenticatedContext(ADMIN_UID, { email: ADMIN_EMAIL, email_verified: true }).firestore();
+
+  await assertSucceeds(aliceDb.collection("orders").where("userId", "==", ALICE_UID).get());
+  await assertFails(aliceDb.collection("orders").get());
+  await assertFails(aliceDb.collection("orders").doc("ord_bob").get());
+  await assertFails(
+    aliceDb.collection("orders").doc("ord_alice").update({
+      status: "ENTREGADO",
+      updatedAt: new Date(Date.now() - 500),
+    })
+  );
+
+  // Admin can list all orders and update status
+  await assertSucceeds(adminDb.collection("orders").get());
+  await assertSucceeds(
+    adminDb.collection("orders").doc("ord_bob").update({
+      status: "EN_CAMINO",
+      updatedAt: new Date(Date.now() - 500),
+    })
+  );
+});

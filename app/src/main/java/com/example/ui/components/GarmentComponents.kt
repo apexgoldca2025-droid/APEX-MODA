@@ -1,0 +1,317 @@
+package com.example.ui.components
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Straighten
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExposedDropdownMenuBox
+import androidx.compose.material3.ExposedDropdownMenuDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.MenuAnchorType
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import coil.compose.AsyncImage
+import com.example.R
+import com.example.data.BcvRateState
+import com.example.data.model.StudioPhotoPreset
+import com.example.ui.theme.AmberLowStock
+import com.example.ui.theme.CoralContainer
+import com.example.ui.theme.CoralSoldOut
+import com.example.ui.theme.EmeraldAvailable
+import java.text.DecimalFormat
+import java.text.DecimalFormatSymbols
+import java.text.NumberFormat
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+
+fun formatOrderDate(seconds: Long?): String {
+  if (seconds == null || seconds <= 0L) return "Reciente"
+  val sdf = SimpleDateFormat("dd MMM yyyy · HH:mm", Locale.forLanguageTag("es"))
+  return sdf.format(Date(seconds * 1000L))
+}
+
+fun formatUsd(amount: Double): String {
+  val formatter = NumberFormat.getCurrencyInstance(Locale.US)
+  return formatter.format(amount)
+}
+
+fun formatVes(usdAmount: Double, bcvRate: Double): String {
+  val symbols = DecimalFormatSymbols(Locale.forLanguageTag("es-VE")).apply {
+    groupingSeparator = '.'
+    decimalSeparator = ','
+  }
+  val df = DecimalFormat("#,##0.00", symbols)
+  return "Bs. ${df.format(usdAmount * bcvRate)}"
+}
+
+fun formatBcvRate(rate: Double): String {
+  val symbols = DecimalFormatSymbols(Locale.forLanguageTag("es-VE")).apply {
+    groupingSeparator = '.'
+    decimalSeparator = ','
+  }
+  val df = DecimalFormat("#,##0.00", symbols)
+  return "Bs. ${df.format(rate)}"
+}
+
+@Composable
+fun BcvPriceReferenceText(
+  usdAmount: Double,
+  bcvRateState: BcvRateState,
+  modifier: Modifier = Modifier,
+) {
+  val rate = bcvRateState.rate
+  val text = when {
+    rate != null && rate > 0.0 -> "Ref. ${formatVes(usdAmount, rate)} (BCV)"
+    bcvRateState.isLoading -> "Calculando ref. Bs. (BCV)..."
+    else -> "Ref. BCV no disponible"
+  }
+  Text(
+    text = text,
+    style = MaterialTheme.typography.labelSmall,
+    color = MaterialTheme.colorScheme.onSurfaceVariant,
+    maxLines = 1,
+    overflow = TextOverflow.Ellipsis,
+    modifier = modifier,
+  )
+}
+
+fun resolvePresetDrawable(imageKey: String): Int? = when (imageKey) {
+  StudioPhotoPreset.SHIRT_OBSIDIAN.key -> R.drawable.img_shirt_obsidian_1797088985683
+  StudioPhotoPreset.SHIRT_IVORY.key -> R.drawable.img_shirt_ivory_1797088989736
+  StudioPhotoPreset.PANTS_CHARCOAL.key -> R.drawable.img_pants_charcoal_1797088986225
+  StudioPhotoPreset.PANTS_SAND.key -> R.drawable.img_pants_sand_1797088986623
+  StudioPhotoPreset.HERO_BOUTIQUE.key -> R.drawable.img_hero_banner_1797088985173
+  else -> null
+}
+
+@Composable
+fun GarmentImage(
+  imageKey: String,
+  contentDescription: String,
+  modifier: Modifier = Modifier,
+  contentScale: ContentScale = ContentScale.Crop,
+) {
+  val presetRes = resolvePresetDrawable(imageKey)
+  if (presetRes != null) {
+    Image(
+      painter = painterResource(id = presetRes),
+      contentDescription = contentDescription,
+      contentScale = contentScale,
+      modifier = modifier,
+    )
+  } else if (imageKey.startsWith("http://") || imageKey.startsWith("https://")) {
+    AsyncImage(
+      model = imageKey,
+      contentDescription = contentDescription,
+      contentScale = contentScale,
+      placeholder = painterResource(id = R.drawable.img_shirt_obsidian_1797088985683),
+      error = painterResource(id = R.drawable.img_shirt_obsidian_1797088985683),
+      modifier = modifier,
+    )
+  } else {
+    Image(
+      painter = painterResource(id = R.drawable.img_shirt_obsidian_1797088985683),
+      contentDescription = contentDescription,
+      contentScale = contentScale,
+      modifier = modifier,
+    )
+  }
+}
+
+@Composable
+fun AvailabilityBadge(
+  available: Boolean,
+  totalStock: Long,
+  modifier: Modifier = Modifier,
+) {
+  val (label, dotColor, bgColor, textColor) = when {
+    !available -> listOf(
+      "Pausada",
+      CoralSoldOut,
+      CoralContainer,
+      CoralSoldOut,
+    )
+    totalStock <= 0L -> listOf(
+      "Agotada",
+      CoralSoldOut,
+      CoralContainer,
+      CoralSoldOut,
+    )
+    totalStock <= 5L -> listOf(
+      "Últimas $totalStock",
+      AmberLowStock,
+      Color(0xFF332609),
+      AmberLowStock,
+    )
+    else -> listOf(
+      "Disponible ($totalStock)",
+      EmeraldAvailable,
+      Color(0xFF0E2B1A),
+      EmeraldAvailable,
+    )
+  }
+
+  Surface(
+    shape = RoundedCornerShape(50),
+    color = bgColor as Color,
+    border = BorderStroke(1.dp, (dotColor as Color).copy(alpha = 0.4f)),
+    modifier = modifier,
+  ) {
+    Row(
+      modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+      verticalAlignment = Alignment.CenterVertically,
+      horizontalArrangement = Arrangement.spacedBy(5.dp),
+    ) {
+      Box(
+        modifier = Modifier
+          .size(6.dp)
+          .background(dotColor, CircleShape)
+      )
+      Text(
+        text = label as String,
+        style = MaterialTheme.typography.labelSmall,
+        color = textColor as Color,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+      )
+    }
+  }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun SizeDropdownSelector(
+  sizeStock: List<Map.Entry<String, Long>>,
+  selectedSize: String?,
+  onSizeSelected: (String) -> Unit,
+  enabled: Boolean = true,
+  compact: Boolean = false,
+  modifier: Modifier = Modifier,
+  testTag: String = "size_dropdown",
+) {
+  var expanded by remember { mutableStateOf(false) }
+  val selectedStock = sizeStock.firstOrNull { it.key == selectedSize }?.value ?: 0L
+  val displayText = if (selectedSize != null) {
+    if (selectedStock > 0L) "Talla $selectedSize · $selectedStock disp."
+    else "Talla $selectedSize · Agotada"
+  } else {
+    "Elegir talla"
+  }
+
+  ExposedDropdownMenuBox(
+    expanded = expanded,
+    onExpandedChange = { if (enabled && sizeStock.isNotEmpty()) expanded = !expanded },
+    modifier = modifier,
+  ) {
+    OutlinedTextField(
+      value = displayText,
+      onValueChange = {},
+      readOnly = true,
+      enabled = enabled && sizeStock.isNotEmpty(),
+      singleLine = true,
+      label = if (!compact) {
+        { Text("Talla disponible") }
+      } else null,
+      leadingIcon = {
+        Icon(
+          imageVector = Icons.Filled.Straighten,
+          contentDescription = "Talla",
+          tint = MaterialTheme.colorScheme.primary,
+          modifier = Modifier.size(if (compact) 18.dp else 20.dp),
+        )
+      },
+      trailingIcon = {
+        ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded)
+      },
+      textStyle = if (compact) {
+        MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold)
+      } else {
+        MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold)
+      },
+      colors = OutlinedTextFieldDefaults.colors(
+        focusedBorderColor = MaterialTheme.colorScheme.primary,
+        unfocusedBorderColor = MaterialTheme.colorScheme.outline,
+        focusedContainerColor = MaterialTheme.colorScheme.surfaceVariant,
+        unfocusedContainerColor = MaterialTheme.colorScheme.surfaceVariant,
+        focusedTextColor = MaterialTheme.colorScheme.onSurface,
+        unfocusedTextColor = MaterialTheme.colorScheme.onSurface,
+      ),
+      shape = MaterialTheme.shapes.small,
+      modifier = Modifier
+        .menuAnchor(MenuAnchorType.PrimaryNotEditable)
+        .fillMaxWidth()
+        .heightIn(min = 48.dp)
+        .testTag(testTag),
+    )
+
+    ExposedDropdownMenu(
+      expanded = expanded,
+      onDismissRequest = { expanded = false },
+      containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+    ) {
+      sizeStock.forEach { (size, stock) ->
+        val hasStock = stock > 0L
+        DropdownMenuItem(
+          text = {
+            Row(
+              modifier = Modifier.fillMaxWidth(),
+              horizontalArrangement = Arrangement.SpaceBetween,
+              verticalAlignment = Alignment.CenterVertically,
+            ) {
+              Text(
+                text = "Talla $size",
+                style = MaterialTheme.typography.bodyMedium,
+                fontWeight = FontWeight.SemiBold,
+                color = if (hasStock) {
+                  MaterialTheme.colorScheme.onSurface
+                } else {
+                  MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.55f)
+                },
+              )
+              Text(
+                text = if (hasStock) "$stock en stock" else "Agotada",
+                style = MaterialTheme.typography.labelSmall,
+                color = if (hasStock) EmeraldAvailable else CoralSoldOut,
+              )
+            }
+          },
+          onClick = {
+            onSizeSelected(size)
+            expanded = false
+          },
+          modifier = Modifier.testTag("${testTag}_option_$size"),
+        )
+      }
+    }
+  }
+}

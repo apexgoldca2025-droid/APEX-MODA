@@ -1,0 +1,6 @@
+{
+  "name": "Apex Moda",
+  "description": "Tienda de ropa (camisas y pantalones) con selector de tallas desplegable, carrito de compras y panel administrador con estadísticas de ventas en tiempo real.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
