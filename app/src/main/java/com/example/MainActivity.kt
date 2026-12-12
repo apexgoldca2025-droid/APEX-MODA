@@ -6,28 +6,23 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Logout
 import androidx.compose.material.icons.filled.AccountCircle
-import androidx.compose.material.icons.filled.AdminPanelSettings
 import androidx.compose.material.icons.filled.Checkroom
-import androidx.compose.material.icons.filled.Storefront
-import androidx.compose.material.icons.outlined.AdminPanelSettings
-import androidx.compose.material.icons.outlined.Storefront
+import androidx.compose.material.icons.filled.Key
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -36,12 +31,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
-import androidx.compose.material3.NavigationBarItemDefaults
-import androidx.compose.material3.NavigationRail
-import androidx.compose.material3.NavigationRailItem
-import androidx.compose.material3.NavigationRailItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -61,7 +50,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -82,7 +70,6 @@ import com.example.ui.screens.AdminDashboardScreen
 import com.example.ui.screens.ProductPhotoDialog
 import com.example.ui.screens.StorefrontScreen
 import com.example.ui.theme.ApexModaTheme
-import com.example.ui.theme.BlueContainer
 import com.example.ui.theme.BlueLight
 import com.example.ui.theme.BluePrimary
 import com.example.ui.theme.OnyxBlack
@@ -103,14 +90,9 @@ internal fun FirebaseAuth.authStateFlow(): Flow<FirebaseUser?> = callbackFlow {
   awaitClose { removeAuthStateListener(listener) }
 }
 
-private enum class AppTab(
-  val labelRes: Int,
-  val selectedIcon: ImageVector,
-  val unselectedIcon: ImageVector,
-  val testTag: String,
-) {
-  STORE(R.string.tab_store, Icons.Filled.Storefront, Icons.Outlined.Storefront, "nav_store"),
-  ADMIN(R.string.tab_admin, Icons.Filled.AdminPanelSettings, Icons.Outlined.AdminPanelSettings, "nav_admin"),
+private enum class AppTab {
+  STORE,
+  ADMIN,
 }
 
 class MainActivity : ComponentActivity() {
@@ -175,6 +157,7 @@ private fun AuthenticatedStoreShell(
 
   val isAdmin by viewModel.isAdmin.collectAsStateWithLifecycle()
   val productsState by viewModel.productsState.collectAsStateWithLifecycle()
+  val categories by viewModel.categories.collectAsStateWithLifecycle()
   val bcvRateState by viewModel.bcvRateState.collectAsStateWithLifecycle()
   val salesStats by viewModel.salesStats.collectAsStateWithLifecycle()
   val selectedCategory by viewModel.selectedCategory.collectAsStateWithLifecycle()
@@ -190,10 +173,6 @@ private fun AuthenticatedStoreShell(
     selectedTab = AppTab.STORE
   }
 
-  val visibleTabs = remember(isAdmin) {
-    if (isAdmin) AppTab.entries else listOf(AppTab.STORE)
-  }
-
   val snackbarHostState = remember { SnackbarHostState() }
   LaunchedEffect(snackbarMessage) {
     snackbarMessage?.let { msg ->
@@ -206,14 +185,11 @@ private fun AuthenticatedStoreShell(
     selectedTab = AppTab.STORE
   }
 
-  BoxWithConstraints(
+  Box(
     modifier = Modifier
       .fillMaxSize()
       .marbleBackground()
   ) {
-    val useRail = maxWidth >= 640.dp
-    val showNavigation = visibleTabs.size > 1
-
     Scaffold(
       containerColor = Color.Transparent,
       snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
@@ -241,6 +217,7 @@ private fun AuthenticatedStoreShell(
             Row(
               verticalAlignment = Alignment.CenterVertically,
               horizontalArrangement = Arrangement.spacedBy(8.dp),
+              modifier = Modifier.clickable { selectedTab = AppTab.STORE },
             ) {
               Icon(
                 imageVector = Icons.Filled.Checkroom,
@@ -256,119 +233,78 @@ private fun AuthenticatedStoreShell(
               )
             }
           },
+          actions = {
+            if (isAdmin) {
+              val inAdmin = selectedTab == AppTab.ADMIN
+              IconButton(
+                onClick = {
+                  selectedTab = if (inAdmin) AppTab.STORE else AppTab.ADMIN
+                },
+                modifier = Modifier
+                  .size(48.dp)
+                  .testTag("nav_admin"),
+              ) {
+                Surface(
+                  shape = CircleShape,
+                  color = if (inAdmin) BluePrimary else Color.Transparent,
+                ) {
+                  Box(
+                    modifier = Modifier.size(34.dp),
+                    contentAlignment = Alignment.Center,
+                  ) {
+                    Icon(
+                      imageVector = Icons.Filled.Key,
+                      contentDescription = stringResource(R.string.admin_panel_title),
+                      tint = if (inAdmin) Color.White else BlueLight,
+                      modifier = Modifier.size(22.dp),
+                    )
+                  }
+                }
+              }
+            }
+          },
         )
       },
-      bottomBar = {
-        if (showNavigation && !useRail) {
-          NavigationBar(
-            containerColor = OnyxBlack,
-            windowInsets = WindowInsets.navigationBars,
-          ) {
-            visibleTabs.forEach { tab ->
-              val selected = selectedTab == tab
-              NavigationBarItem(
-                selected = selected,
-                onClick = { selectedTab = tab },
-                icon = {
-                  Icon(
-                    imageVector = if (selected) tab.selectedIcon else tab.unselectedIcon,
-                    contentDescription = stringResource(tab.labelRes),
-                  )
-                },
-                label = {
-                  Text(
-                    text = stringResource(tab.labelRes),
-                    style = MaterialTheme.typography.labelMedium,
-                    fontWeight = FontWeight.Bold,
-                  )
-                },
-                colors = NavigationBarItemDefaults.colors(
-                  selectedIconColor = Color.White,
-                  selectedTextColor = BlueLight,
-                  indicatorColor = BluePrimary,
-                  unselectedIconColor = BlueContainer.copy(alpha = 0.7f),
-                  unselectedTextColor = BlueContainer.copy(alpha = 0.7f),
-                ),
-                modifier = Modifier.testTag(tab.testTag),
-              )
-            }
-          }
-        }
-      },
     ) { innerPadding ->
-      Row(
+      Box(
         modifier = Modifier
           .fillMaxSize()
           .padding(innerPadding),
       ) {
-        if (showNavigation && useRail) {
-          NavigationRail(
-            containerColor = OnyxBlack,
-            modifier = Modifier.fillMaxHeight(),
-          ) {
-            Spacer(Modifier.size(12.dp))
-            visibleTabs.forEach { tab ->
-              val selected = selectedTab == tab
-              NavigationRailItem(
-                selected = selected,
-                onClick = { selectedTab = tab },
-                icon = {
-                  Icon(
-                    imageVector = if (selected) tab.selectedIcon else tab.unselectedIcon,
-                    contentDescription = stringResource(tab.labelRes),
-                  )
-                },
-                label = {
-                  Text(
-                    text = stringResource(tab.labelRes),
-                    fontWeight = FontWeight.Bold,
-                  )
-                },
-                colors = NavigationRailItemDefaults.colors(
-                  selectedIconColor = Color.White,
-                  selectedTextColor = BlueLight,
-                  indicatorColor = BluePrimary,
-                  unselectedIconColor = BlueContainer.copy(alpha = 0.7f),
-                  unselectedTextColor = BlueContainer.copy(alpha = 0.7f),
-                ),
-                modifier = Modifier.testTag(tab.testTag),
-              )
-            }
-          }
-        }
+        when (selectedTab) {
+          AppTab.STORE -> StorefrontScreen(
+            productsState = productsState,
+            categories = categories,
+            bcvRateState = bcvRateState,
+            selectedCategory = selectedCategory,
+            searchQuery = searchQuery,
+            isAdmin = isAdmin,
+            onSelectCategory = viewModel::setCategoryFilter,
+            onSearchQueryChange = viewModel::setSearchQuery,
+            onOpenProductPhoto = viewModel::openProductDetail,
+            onRequestViaWhatsApp = { product, size, qty ->
+              viewModel.orderSingleViaWhatsApp(context, product, size, qty)
+            },
+            onSeedCatalog = viewModel::seedSampleCatalog,
+            onRefreshBcvRate = viewModel::refreshBcvRate,
+          )
 
-        Box(modifier = Modifier.weight(1f).fillMaxHeight()) {
-          when (selectedTab) {
-            AppTab.STORE -> StorefrontScreen(
-              productsState = productsState,
-              bcvRateState = bcvRateState,
-              selectedCategory = selectedCategory,
-              searchQuery = searchQuery,
-              isAdmin = isAdmin,
-              onSelectCategory = viewModel::setCategoryFilter,
-              onSearchQueryChange = viewModel::setSearchQuery,
-              onOpenProductPhoto = viewModel::openProductDetail,
-              onRequestViaWhatsApp = { product, size, qty ->
-                viewModel.orderSingleViaWhatsApp(context, product, size, qty)
-              },
-              onSeedCatalog = viewModel::seedSampleCatalog,
-              onRefreshBcvRate = viewModel::refreshBcvRate,
-            )
-
-            AppTab.ADMIN -> AdminDashboardScreen(
-              productsState = productsState,
-              salesStats = salesStats,
-              bcvRateState = bcvRateState,
-              isSaving = isSavingAdmin,
-              onSaveProduct = viewModel::saveProduct,
-              onQuickUpdatePrice = viewModel::quickUpdatePrice,
-              onToggleAvailability = viewModel::toggleAvailability,
-              onDeleteProduct = viewModel::deleteProduct,
-              onUpdateOrderStatus = viewModel::updateOrderStatus,
-              onSeedCatalog = viewModel::seedSampleCatalog,
-              onRefreshBcvRate = viewModel::refreshBcvRate,
-            )
-          }
+          AppTab.ADMIN -> AdminDashboardScreen(
+            productsState = productsState,
+            categories = categories,
+            salesStats = salesStats,
+            bcvRateState = bcvRateState,
+            isSaving = isSavingAdmin,
+            onSaveProduct = viewModel::saveProduct,
+            onAddCategory = viewModel::addCategory,
+            onDeleteCategory = viewModel::deleteCategory,
+            onQuickUpdatePrice = viewModel::quickUpdatePrice,
+            onToggleAvailability = viewModel::toggleAvailability,
+            onDeleteProduct = viewModel::deleteProduct,
+            onUpdateOrderStatus = viewModel::updateOrderStatus,
+            onSeedCatalog = viewModel::seedSampleCatalog,
+            onRefreshBcvRate = viewModel::refreshBcvRate,
+          )
         }
       }
     }

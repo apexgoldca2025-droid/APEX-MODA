@@ -2,15 +2,12 @@ package com.example.ui.components
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Straighten
@@ -49,12 +46,9 @@ import coil.compose.AsyncImage
 import com.example.R
 import com.example.data.BcvRateState
 import com.example.data.model.StudioPhotoPreset
-import com.example.ui.theme.AmberContainer
-import com.example.ui.theme.AmberLowStock
-import com.example.ui.theme.CoralContainer
+import com.example.ui.theme.BcvBannerBorder
 import com.example.ui.theme.CoralSoldOut
 import com.example.ui.theme.EmeraldAvailable
-import com.example.ui.theme.EmeraldContainer
 import com.example.ui.theme.MarbleBackground
 import com.example.ui.theme.MarbleVeinLight
 import com.example.ui.theme.MarbleVeinSlate
@@ -203,6 +197,7 @@ fun BcvPriceReferenceText(
   Surface(
     shape = RoundedCornerShape(6.dp),
     color = PriceBcvBadgeBg,
+    border = BorderStroke(1.dp, BcvBannerBorder.copy(alpha = 0.45f)),
     modifier = modifier,
   ) {
     Text(
@@ -212,7 +207,7 @@ fun BcvPriceReferenceText(
       color = PriceBcvYellow,
       maxLines = 1,
       overflow = TextOverflow.Ellipsis,
-      modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+      modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp),
     )
   }
 }
@@ -260,67 +255,6 @@ fun GarmentImage(
   }
 }
 
-@Composable
-fun AvailabilityBadge(
-  available: Boolean,
-  totalStock: Long,
-  modifier: Modifier = Modifier,
-) {
-  val (label, dotColor, bgColor, textColor) = when {
-    !available -> listOf(
-      "Pausada",
-      CoralSoldOut,
-      CoralContainer,
-      CoralSoldOut,
-    )
-    totalStock <= 0L -> listOf(
-      "Agotada",
-      CoralSoldOut,
-      CoralContainer,
-      CoralSoldOut,
-    )
-    totalStock <= 5L -> listOf(
-      "Últimas $totalStock",
-      AmberLowStock,
-      AmberContainer,
-      AmberLowStock,
-    )
-    else -> listOf(
-      "Disponible ($totalStock)",
-      EmeraldAvailable,
-      EmeraldContainer,
-      EmeraldAvailable,
-    )
-  }
-
-  Surface(
-    shape = RoundedCornerShape(50),
-    color = bgColor as Color,
-    border = BorderStroke(1.dp, (dotColor as Color).copy(alpha = 0.35f)),
-    modifier = modifier,
-  ) {
-    Row(
-      modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-      verticalAlignment = Alignment.CenterVertically,
-      horizontalArrangement = Arrangement.spacedBy(5.dp),
-    ) {
-      Box(
-        modifier = Modifier
-          .size(6.dp)
-          .background(dotColor, CircleShape)
-      )
-      Text(
-        text = label as String,
-        style = MaterialTheme.typography.labelSmall,
-        fontWeight = FontWeight.Bold,
-        color = textColor as Color,
-        maxLines = 1,
-        overflow = TextOverflow.Ellipsis,
-      )
-    }
-  }
-}
-
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SizeDropdownSelector(
@@ -329,14 +263,18 @@ fun SizeDropdownSelector(
   onSizeSelected: (String) -> Unit,
   enabled: Boolean = true,
   compact: Boolean = false,
+  showStockCount: Boolean = false,
   modifier: Modifier = Modifier,
   testTag: String = "size_dropdown",
 ) {
   var expanded by remember { mutableStateOf(false) }
   val selectedStock = sizeStock.firstOrNull { it.key == selectedSize }?.value ?: 0L
   val displayText = if (selectedSize != null) {
-    if (selectedStock > 0L) "Talla $selectedSize · $selectedStock disp."
-    else "Talla $selectedSize · Agotada"
+    when {
+      selectedStock <= 0L -> "Talla $selectedSize · Agotada"
+      showStockCount -> "Talla $selectedSize · $selectedStock disp."
+      else -> "Talla $selectedSize"
+    }
   } else {
     "Elegir talla"
   }
@@ -353,7 +291,7 @@ fun SizeDropdownSelector(
       enabled = enabled && sizeStock.isNotEmpty(),
       singleLine = true,
       label = if (!compact) {
-        { Text("Talla disponible") }
+        { Text("Talla") }
       } else null,
       leadingIcon = {
         Icon(
@@ -411,12 +349,21 @@ fun SizeDropdownSelector(
                   MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.55f)
                 },
               )
-              Text(
-                text = if (hasStock) "$stock en stock" else "Agotada",
-                style = MaterialTheme.typography.labelSmall,
-                fontWeight = FontWeight.Bold,
-                color = if (hasStock) EmeraldAvailable else CoralSoldOut,
-              )
+              if (showStockCount) {
+                Text(
+                  text = if (hasStock) "$stock en stock" else "Agotada",
+                  style = MaterialTheme.typography.labelSmall,
+                  fontWeight = FontWeight.Bold,
+                  color = if (hasStock) EmeraldAvailable else CoralSoldOut,
+                )
+              } else if (!hasStock) {
+                Text(
+                  text = "Agotada",
+                  style = MaterialTheme.typography.labelSmall,
+                  fontWeight = FontWeight.Bold,
+                  color = CoralSoldOut,
+                )
+              }
             }
           },
           onClick = {

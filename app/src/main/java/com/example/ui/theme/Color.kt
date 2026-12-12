@@ -22,10 +22,12 @@ val MarbleBorderSoft = Color(0xFFD8DEE6)
 val MarbleVeinLight = Color(0xFFFFFFFF)
 val MarbleVeinSlate = Color(0xFF94A3B8)
 
-// Price Colors (USD Green, BCV Bolívares Yellow)
+// Price Colors (USD Green, BCV Bolívares Yellow on Royal Blue)
 val PriceUsdGreen = Color(0xFF15803D)
-val PriceBcvYellow = Color(0xFFFACC15)
-val PriceBcvBadgeBg = Color(0xFF0B0D12)
+val PriceBcvYellow = Color(0xFFFDE047)
+val PriceBcvBadgeBg = Color(0xFF1E3A8A)
+val BcvBannerSurface = Color(0xFF1E3A8A)
+val BcvBannerBorder = Color(0xFF60A5FA)
 
 // Status & Action Colors
 val EmeraldAvailable = Color(0xFF15803D)

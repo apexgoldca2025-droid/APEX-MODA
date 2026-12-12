@@ -15,94 +15,92 @@ service cloud.firestore {
       return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
     }
 
-    function incoming() {
-      return request.resource.data;
-    }
-
-    function existing() {
-      return resource.data;
-    }
-
-    function isBootstrappedAdmin() {
-      return isSignedIn() &&
-             request.auth.token.email == 'belandrialfredo@gmail.com' &&
-             request.auth.token.email_verified == true;
-    }
-
     function isAdmin() {
-      return isBootstrappedAdmin() ||
-             (isSignedIn() && exists(/databases/$(database)/documents/admins/$(request.auth.uid)));
+      return isSignedIn() && (
+        (request.auth.token.email == 'belandrialfredo@gmail.com' && request.auth.token.email_verified == true) ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
     }
 
-    function isValidProduct(data) {
-      return data.name is string && data.name.size() >= 1 && data.name.size() <= 80 &&
-             data.description is string && data.description.size() <= 400 &&
-             data.category is string && data.category in ['CAMISA', 'PANTALON'] &&
-             data.catalogScope is string && data.catalogScope == 'PUBLIC' &&
-             data.price is number && data.price >= 0 && data.price <= 100000 &&
-             data.available is bool &&
-             data.imageKey is string && data.imageKey.size() >= 1 && data.imageKey.size() <= 300 &&
-             data.sizeStock is map && data.sizeStock.size() >= 1 && data.sizeStock.size() <= 12 &&
-             data.totalSold is int && data.totalSold >= 0 &&
-             data.revenueGenerated is number && data.revenueGenerated >= 0 &&
-             data.createdAt is timestamp && data.createdAt <= request.time &&
-             data.updatedAt is timestamp && data.updatedAt <= request.time;
-    }
+    match /categories/{categoryId} {
+      function isValidCategory(data) {
+        return data.code is string && data.code.size() >= 1 && data.code.size() <= 40 &&
+               data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 40 &&
+               data.singularName is string && data.singularName.size() >= 1 && data.singularName.size() <= 40 &&
+               data.defaultSizes is list && data.defaultSizes.size() <= 12 &&
+               data.sortOrder is int && data.sortOrder >= 0 && data.sortOrder <= 1000 &&
+               data.createdAt is timestamp && data.createdAt <= request.time;
+      }
 
-    function isPurchaseStockUpdate() {
-      return existing().available == true &&
-             incoming().name == existing().name &&
-             incoming().description == existing().description &&
-             incoming().category == existing().category &&
-             incoming().catalogScope == existing().catalogScope &&
-             incoming().price == existing().price &&
-             incoming().available == existing().available &&
-             incoming().imageKey == existing().imageKey &&
-             incoming().createdAt == existing().createdAt &&
-             incoming().totalSold > existing().totalSold &&
-             incoming().revenueGenerated >= existing().revenueGenerated &&
-             incoming().sizeStock.keys().hasOnly(existing().sizeStock.keys()) &&
-             incoming().sizeStock.size() == existing().sizeStock.size() &&
-             incoming().diff(existing()).affectedKeys().hasOnly(['sizeStock', 'totalSold', 'revenueGenerated', 'updatedAt']);
-    }
+      allow get, list: if isSignedIn();
 
-    function isValidOrder(data) {
-      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
-             data.customerName is string && data.customerName.size() >= 1 && data.customerName.size() <= 80 &&
-             data.customerEmail is string && data.customerEmail.size() <= 120 &&
-             data.itemsSummary is string && data.itemsSummary.size() >= 1 && data.itemsSummary.size() <= 400 &&
-             data.sizeTags is list && data.sizeTags.size() >= 1 && data.sizeTags.size() <= 20 &&
-             data.sizeTags[0] is string &&
-             data.primaryCategory is string && data.primaryCategory in ['CAMISA', 'PANTALON', 'MIXTO'] &&
-             data.totalUnits is int && data.totalUnits >= 1 && data.totalUnits <= 100 &&
-             data.totalAmount is number && data.totalAmount >= 0 && data.totalAmount <= 500000 &&
-             data.shirtsCount is int && data.shirtsCount >= 0 && data.shirtsCount <= 100 &&
-             data.pantsCount is int && data.pantsCount >= 0 && data.pantsCount <= 100 &&
-             data.shirtsRevenue is number && data.shirtsRevenue >= 0 && data.shirtsRevenue <= 500000 &&
-             data.pantsRevenue is number && data.pantsRevenue >= 0 && data.pantsRevenue <= 500000 &&
-             data.status is string && data.status in ['COMPLETADO', 'EN_CAMINO', 'ENTREGADO', 'CANCELADO'] &&
-             data.createdAt is timestamp && data.createdAt <= request.time &&
-             data.updatedAt is timestamp && data.updatedAt <= request.time;
+      allow create: if isSignedIn() &&
+                       isValidId(categoryId) &&
+                       isAdmin() &&
+                       isValidCategory(request.resource.data) &&
+                       request.resource.data.keys().hasAll(['code', 'displayName', 'singularName', 'defaultSizes', 'sortOrder', 'createdAt']) &&
+                       request.resource.data.keys().hasOnly(['code', 'displayName', 'singularName', 'defaultSizes', 'sortOrder', 'createdAt']);
+
+      allow update: if isSignedIn() &&
+                       isValidId(categoryId) &&
+                       isAdmin() &&
+                       isValidCategory(request.resource.data) &&
+                       request.resource.data.createdAt == resource.data.createdAt &&
+                       request.resource.data.diff(resource.data).affectedKeys().hasOnly(['code', 'displayName', 'singularName', 'defaultSizes', 'sortOrder']);
+
+      allow delete: if isSignedIn() && isValidId(categoryId) && isAdmin();
     }
 
     match /products/{productId} {
+      function isValidProduct(data) {
+        return data.name is string && data.name.size() >= 1 && data.name.size() <= 80 &&
+               data.description is string && data.description.size() <= 400 &&
+               data.category is string && data.category.size() >= 1 && data.category.size() <= 40 &&
+               data.catalogScope is string && data.catalogScope == 'PUBLIC' &&
+               data.price is number && data.price >= 0 && data.price <= 100000 &&
+               data.available is bool &&
+               data.imageKey is string && data.imageKey.size() >= 1 && data.imageKey.size() <= 300 &&
+               data.sizeStock is map && data.sizeStock.size() >= 1 && data.sizeStock.size() <= 12 &&
+               data.totalSold is int && data.totalSold >= 0 &&
+               data.revenueGenerated is number && data.revenueGenerated >= 0 &&
+               data.createdAt is timestamp && data.createdAt <= request.time &&
+               data.updatedAt is timestamp && data.updatedAt <= request.time;
+      }
+
+      function isPurchaseStockUpdate() {
+        return resource.data.available == true &&
+               request.resource.data.name == resource.data.name &&
+               request.resource.data.description == resource.data.description &&
+               request.resource.data.category == resource.data.category &&
+               request.resource.data.catalogScope == resource.data.catalogScope &&
+               request.resource.data.price == resource.data.price &&
+               request.resource.data.available == resource.data.available &&
+               request.resource.data.imageKey == resource.data.imageKey &&
+               request.resource.data.createdAt == resource.data.createdAt &&
+               request.resource.data.totalSold > resource.data.totalSold &&
+               request.resource.data.revenueGenerated >= resource.data.revenueGenerated &&
+               request.resource.data.sizeStock.keys().hasOnly(resource.data.sizeStock.keys()) &&
+               request.resource.data.sizeStock.size() == resource.data.sizeStock.size() &&
+               request.resource.data.diff(resource.data).affectedKeys().hasOnly(['sizeStock', 'totalSold', 'revenueGenerated', 'updatedAt']);
+      }
+
       allow get: if isSignedIn() && isValidId(productId);
       allow list: if isSignedIn() && (isAdmin() || resource.data.catalogScope == 'PUBLIC');
 
       allow create: if isSignedIn() &&
                        isValidId(productId) &&
-                       isValidProduct(incoming()) &&
-                       incoming().keys().hasAll(['name', 'description', 'category', 'catalogScope', 'price', 'available', 'imageKey', 'sizeStock', 'totalSold', 'revenueGenerated', 'createdAt', 'updatedAt']) &&
-                       incoming().keys().hasOnly(['name', 'description', 'category', 'catalogScope', 'price', 'available', 'imageKey', 'sizeStock', 'totalSold', 'revenueGenerated', 'createdAt', 'updatedAt']) &&
+                       isValidProduct(request.resource.data) &&
+                       request.resource.data.keys().hasAll(['name', 'description', 'category', 'catalogScope', 'price', 'available', 'imageKey', 'sizeStock', 'totalSold', 'revenueGenerated', 'createdAt', 'updatedAt']) &&
+                       request.resource.data.keys().hasOnly(['name', 'description', 'category', 'catalogScope', 'price', 'available', 'imageKey', 'sizeStock', 'totalSold', 'revenueGenerated', 'createdAt', 'updatedAt']) &&
                        isAdmin();
 
       allow update: if isSignedIn() &&
                        isValidId(productId) &&
-                       isValidProduct(incoming()) &&
-                       incoming().createdAt == existing().createdAt &&
-                       incoming().catalogScope == existing().catalogScope &&
+                       isValidProduct(request.resource.data) &&
+                       request.resource.data.createdAt == resource.data.createdAt &&
+                       request.resource.data.catalogScope == resource.data.catalogScope &&
                        (
-                         (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'description', 'category', 'price', 'available', 'imageKey', 'sizeStock', 'totalSold', 'revenueGenerated', 'updatedAt'])) ||
+                         (isAdmin() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'description', 'category', 'price', 'available', 'imageKey', 'sizeStock', 'totalSold', 'revenueGenerated', 'updatedAt'])) ||
                          isPurchaseStockUpdate()
                        );
 
@@ -110,24 +108,43 @@ service cloud.firestore {
     }
 
     match /orders/{orderId} {
-      allow get: if isSignedIn() && isValidId(orderId) && (isAdmin() || existing().userId == request.auth.uid);
+      function isValidOrder(data) {
+        return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+               data.customerName is string && data.customerName.size() >= 1 && data.customerName.size() <= 80 &&
+               data.customerEmail is string && data.customerEmail.size() <= 120 &&
+               data.itemsSummary is string && data.itemsSummary.size() >= 1 && data.itemsSummary.size() <= 400 &&
+               data.sizeTags is list && data.sizeTags.size() >= 1 && data.sizeTags.size() <= 20 &&
+               data.sizeTags[0] is string &&
+               data.primaryCategory is string && data.primaryCategory.size() >= 1 && data.primaryCategory.size() <= 40 &&
+               data.totalUnits is int && data.totalUnits >= 1 && data.totalUnits <= 100 &&
+               data.totalAmount is number && data.totalAmount >= 0 && data.totalAmount <= 500000 &&
+               data.shirtsCount is int && data.shirtsCount >= 0 && data.shirtsCount <= 100 &&
+               data.pantsCount is int && data.pantsCount >= 0 && data.pantsCount <= 100 &&
+               data.shirtsRevenue is number && data.shirtsRevenue >= 0 && data.shirtsRevenue <= 500000 &&
+               data.pantsRevenue is number && data.pantsRevenue >= 0 && data.pantsRevenue <= 500000 &&
+               data.status is string && data.status in ['COMPLETADO', 'EN_CAMINO', 'ENTREGADO', 'CANCELADO'] &&
+               data.createdAt is timestamp && data.createdAt <= request.time &&
+               data.updatedAt is timestamp && data.updatedAt <= request.time;
+      }
+
+      allow get: if isSignedIn() && isValidId(orderId) && (isAdmin() || resource.data.userId == request.auth.uid);
       allow list: if isSignedIn() && (isAdmin() || resource.data.userId == request.auth.uid);
 
       allow create: if isSignedIn() &&
                        isValidId(orderId) &&
-                       isValidOrder(incoming()) &&
-                       incoming().userId == request.auth.uid &&
-                       incoming().status == 'COMPLETADO' &&
-                       incoming().keys().hasAll(['userId', 'customerName', 'customerEmail', 'itemsSummary', 'sizeTags', 'primaryCategory', 'totalUnits', 'totalAmount', 'shirtsCount', 'pantsCount', 'shirtsRevenue', 'pantsRevenue', 'status', 'createdAt', 'updatedAt']) &&
-                       incoming().keys().hasOnly(['userId', 'customerName', 'customerEmail', 'itemsSummary', 'sizeTags', 'primaryCategory', 'totalUnits', 'totalAmount', 'shirtsCount', 'pantsCount', 'shirtsRevenue', 'pantsRevenue', 'status', 'createdAt', 'updatedAt']);
+                       isValidOrder(request.resource.data) &&
+                       request.resource.data.userId == request.auth.uid &&
+                       request.resource.data.status == 'COMPLETADO' &&
+                       request.resource.data.keys().hasAll(['userId', 'customerName', 'customerEmail', 'itemsSummary', 'sizeTags', 'primaryCategory', 'totalUnits', 'totalAmount', 'shirtsCount', 'pantsCount', 'shirtsRevenue', 'pantsRevenue', 'status', 'createdAt', 'updatedAt']) &&
+                       request.resource.data.keys().hasOnly(['userId', 'customerName', 'customerEmail', 'itemsSummary', 'sizeTags', 'primaryCategory', 'totalUnits', 'totalAmount', 'shirtsCount', 'pantsCount', 'shirtsRevenue', 'pantsRevenue', 'status', 'createdAt', 'updatedAt']);
 
       allow update: if isSignedIn() &&
                        isValidId(orderId) &&
-                       isValidOrder(incoming()) &&
-                       incoming().userId == existing().userId &&
-                       incoming().createdAt == existing().createdAt &&
+                       isValidOrder(request.resource.data) &&
+                       request.resource.data.userId == resource.data.userId &&
+                       request.resource.data.createdAt == resource.data.createdAt &&
                        isAdmin() &&
-                       incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']);
+                       request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'updatedAt']);
 
       allow delete: if isSignedIn() && isValidId(orderId) && isAdmin();
     }

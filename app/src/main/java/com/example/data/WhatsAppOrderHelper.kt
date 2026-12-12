@@ -4,8 +4,10 @@ import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import com.example.data.model.DEFAULT_STORE_CATEGORIES
 import com.example.data.model.Product
-import com.example.data.model.categoryEnum
+import com.example.data.model.StoreCategory
+import com.example.data.model.resolveCategoryLabel
 import com.example.ui.components.formatBcvRate
 import com.example.ui.components.formatUsd
 import com.example.ui.components.formatVes
@@ -20,41 +22,23 @@ object WhatsAppOrderHelper {
     size: String,
     quantity: Int,
     bcvRateState: BcvRateState,
-    customerName: String,
-    customerEmail: String,
-    customerPhone: String = "",
-    customerAddress: String = "",
+    categories: List<StoreCategory> = DEFAULT_STORE_CATEGORIES,
   ): String {
     val totalUsd = product.price * quantity
+    val categoryLabel = resolveCategoryLabel(product.category, categories, singular = true)
     val bcvLine = bcvRateState.rate?.takeIf { it > 0.0 }?.let { rate ->
       "\n• Referencia Bs. (BCV): ${formatVes(totalUsd, rate)} (Tasa: ${formatBcvRate(rate)})"
     } ?: ""
 
-    val contactLines = buildString {
-      append("• Nombre: ${customerName.trim().ifEmpty { "Cliente Apex Moda" }}")
-      if (customerEmail.isNotBlank()) {
-        append("\n• Correo: ${customerEmail.trim()}")
-      }
-      if (customerPhone.isNotBlank()) {
-        append("\n• Teléfono: ${customerPhone.trim()}")
-      }
-      if (customerAddress.isNotBlank()) {
-        append("\n• Dirección / Envío: ${customerAddress.trim()}")
-      }
-    }
-
     return """
-      ¡Hola Apex Moda! Quiero solicitar esta prenda:
+      ¡Hola Apex Moda! Quiero solicitar este producto:
 
-      *Prenda:* ${product.name}
-      *Categoría:* ${product.categoryEnum().singularName}
+      *Producto:* ${product.name}
+      *Categoría:* $categoryLabel
       *Talla:* $size
       *Cantidad:* $quantity
       *Precio unitario:* ${formatUsd(product.price)}
       *Monto total:* ${formatUsd(totalUsd)}$bcvLine
-
-      *Datos del cliente:*
-      $contactLines
     """.trimIndent()
   }
 

@@ -196,3 +196,36 @@ test("Orders isolation: customer can only read own orders; admin can list all or
     })
   );
 });
+
+test("Categories: admin can add/delete custom tabs like Gorras and create products in them; customers can only read", async () => {
+  const adminDb = testEnv
+    .authenticatedContext(ADMIN_UID, { email: ADMIN_EMAIL, email_verified: true })
+    .firestore();
+  const aliceDb = testEnv
+    .authenticatedContext(ALICE_UID, { email: "alice@example.com", email_verified: true })
+    .firestore();
+  const unauthDb = testEnv.unauthenticatedContext().firestore();
+
+  const catPayload = {
+    code: "GORRAS",
+    displayName: "Gorras",
+    singularName: "Gorras",
+    defaultSizes: ["Única"],
+    sortOrder: 3,
+    createdAt: new Date(Date.now() - 1000),
+  };
+
+  await assertFails(unauthDb.collection("categories").get());
+  await assertFails(aliceDb.collection("categories").doc("cat_gorras").set(catPayload));
+  await assertSucceeds(adminDb.collection("categories").doc("cat_gorras").set(catPayload));
+  await assertSucceeds(aliceDb.collection("categories").get());
+
+  // Admin can publish a product in custom category GORRAS
+  await assertSucceeds(
+    adminDb.collection("products").doc("prod_gorra_1").set(
+      validProductPayload({ name: "Gorra Azul Apex", category: "GORRAS", sizeStock: { "ÚNICA": 10 } })
+    )
+  );
+  await assertFails(aliceDb.collection("categories").doc("cat_gorras").delete());
+  await assertSucceeds(adminDb.collection("categories").doc("cat_gorras").delete());
+});

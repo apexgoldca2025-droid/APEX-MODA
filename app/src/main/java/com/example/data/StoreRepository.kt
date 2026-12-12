@@ -3,12 +3,16 @@ package com.example.data
 import android.content.Context
 import com.example.R
 import com.example.data.model.CartItem
+import com.example.data.model.DEFAULT_STORE_CATEGORIES
 import com.example.data.model.GarmentCategory
 import com.example.data.model.Order
 import com.example.data.model.OrderStatus
 import com.example.data.model.Product
+import com.example.data.model.StoreCategory
 import com.example.data.model.StudioPhotoPreset
 import com.example.data.model.categoryEnum
+import com.example.data.model.normalizeCategoryCode
+import com.example.data.model.suggestDefaultSizesForCategory
 import com.google.firebase.Firebase
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.auth
@@ -65,6 +69,119 @@ class StoreRepository(
           throw error
         }
     )
+  }
+
+  fun observeCategories(): Flow<List<StoreCategory>> = flow {
+    val uid = requireUserId()
+    val path = "categories"
+    emitAll(
+      db.collection(path)
+        .snapshots()
+        .map { snapshot ->
+          val docs = snapshot.toObjects(
+            StoreCategory::class.java,
+            DocumentSnapshot.ServerTimestampBehavior.ESTIMATE
+          ).sortedWith(compareBy<StoreCategory> { it.sortOrder }.thenBy { it.displayName })
+          docs.ifEmpty { DEFAULT_STORE_CATEGORIES }
+        }
+        .catch { error ->
+          val firestoreError = generateSequence(error) { it.cause }
+            .filterIsInstance<FirebaseFirestoreException>()
+            .firstOrNull()
+          if (firestoreError == null && error is CancellationException) throw error
+          val exceptionToLog = firestoreError ?: (error as? Exception)
+          if (exceptionToLog != null && auth.currentUser?.uid == uid) {
+            handleFirestoreError(exceptionToLog, OperationType.LIST, path)
+          }
+          emit(DEFAULT_STORE_CATEGORIES)
+        }
+    )
+  }
+
+  suspend fun ensureDefaultCategories(): Result<Unit> {
+    return try {
+      requireUserId()
+      val existing = db.collection("categories").limit(1).get().await()
+      if (!existing.isEmpty) return Result.success(Unit)
+      val batch = db.batch()
+      DEFAULT_STORE_CATEGORIES.forEach { cat ->
+        val ref = db.collection("categories").document(cat.id)
+        batch.set(
+          ref,
+          mapOf(
+            "code" to cat.code,
+            "displayName" to cat.displayName,
+            "singularName" to cat.singularName,
+            "defaultSizes" to cat.defaultSizes,
+            "sortOrder" to cat.sortOrder,
+            "createdAt" to FieldValue.serverTimestamp(),
+          )
+        )
+      }
+      batch.commit().await()
+      Result.success(Unit)
+    } catch (e: CancellationException) {
+      throw e
+    } catch (e: Exception) {
+      handleFirestoreError(e, OperationType.WRITE, "categories")
+      Result.failure(e)
+    }
+  }
+
+  suspend fun addCategory(displayName: String): Result<StoreCategory> {
+    val cleanDisplay = displayName.trim()
+    val code = normalizeCategoryCode(cleanDisplay)
+    val docId = "cat_${code.lowercase()}".take(64)
+    val path = "categories/$docId"
+    return try {
+      requireUserId()
+      require(cleanDisplay.length in 1..40) { "El nombre de la pestaña debe tener entre 1 y 40 caracteres." }
+      require(code.length in 1..40) { "Código de categoría inválido." }
+
+      val defaultSizes = suggestDefaultSizesForCategory(cleanDisplay)
+      val existingSnap = db.collection("categories").get().await()
+      val nextOrder = (existingSnap.size() + 1).toLong()
+
+      val payload = mapOf(
+        "code" to code,
+        "displayName" to cleanDisplay,
+        "singularName" to cleanDisplay,
+        "defaultSizes" to defaultSizes,
+        "sortOrder" to nextOrder,
+        "createdAt" to FieldValue.serverTimestamp(),
+      )
+      db.collection("categories").document(docId).set(payload).await()
+      Result.success(
+        StoreCategory(
+          id = docId,
+          code = code,
+          displayName = cleanDisplay,
+          singularName = cleanDisplay,
+          defaultSizes = defaultSizes,
+          sortOrder = nextOrder,
+        )
+      )
+    } catch (e: CancellationException) {
+      throw e
+    } catch (e: Exception) {
+      handleFirestoreError(e, OperationType.CREATE, path)
+      Result.failure(e)
+    }
+  }
+
+  suspend fun deleteCategory(categoryId: String): Result<Unit> {
+    val path = "categories/$categoryId"
+    return try {
+      requireUserId()
+      require(categoryId.isNotBlank()) { "ID de pestaña inválido." }
+      db.collection("categories").document(categoryId).delete().await()
+      Result.success(Unit)
+    } catch (e: CancellationException) {
+      throw e
+    } catch (e: Exception) {
+      handleFirestoreError(e, OperationType.DELETE, path)
+      Result.failure(e)
+    }
   }
 
   fun observeUserOrders(userId: String): Flow<List<Order>> = flow {
@@ -139,6 +256,7 @@ class StoreRepository(
   suspend fun seedInitialCatalog(): Result<Unit> {
     return try {
       requireUserId()
+      ensureDefaultCategories()
       val batch = db.batch()
       val initialGarments = listOf(
         mapOf(
@@ -217,7 +335,7 @@ class StoreRepository(
     existingProductId: String?,
     name: String,
     description: String,
-    category: GarmentCategory,
+    categoryCode: String,
     price: Double,
     available: Boolean,
     imageKey: String,
@@ -225,9 +343,10 @@ class StoreRepository(
   ): Result<Unit> {
     val cleanName = name.trim()
     val cleanDesc = description.trim()
+    val cleanCat = normalizeCategoryCode(categoryCode)
     val cleanImageKey = imageKey.trim().ifEmpty {
-      if (category == GarmentCategory.CAMISA) StudioPhotoPreset.SHIRT_OBSIDIAN.key
-      else StudioPhotoPreset.PANTS_CHARCOAL.key
+      if (cleanCat == GarmentCategory.PANTALON.code) StudioPhotoPreset.PANTS_CHARCOAL.key
+      else StudioPhotoPreset.SHIRT_OBSIDIAN.key
     }
     val cleanSizes = sizeStock
       .mapKeys { it.key.trim().uppercase() }
@@ -241,6 +360,7 @@ class StoreRepository(
       requireUserId()
       require(cleanName.length in 1..80) { "El nombre debe tener entre 1 y 80 caracteres." }
       require(cleanDesc.length <= 400) { "La descripción no puede superar 400 caracteres." }
+      require(cleanCat.length in 1..40) { "La categoría es inválida." }
       require(price in 0.0..100000.0) { "El precio debe estar entre $0 y $100,000." }
       require(cleanSizes.size in 1..12) { "Debes configurar entre 1 y 12 tallas." }
       require(cleanImageKey.length in 1..300) { "La referencia de imagen es inválida." }
@@ -250,7 +370,7 @@ class StoreRepository(
         val payload = mapOf(
           "name" to cleanName,
           "description" to cleanDesc,
-          "category" to category.code,
+          "category" to cleanCat,
           "catalogScope" to "PUBLIC",
           "price" to price,
           "available" to available,
@@ -267,7 +387,7 @@ class StoreRepository(
           mapOf(
             "name" to cleanName,
             "description" to cleanDesc,
-            "category" to category.code,
+            "category" to cleanCat,
             "price" to price,
             "available" to available,
             "imageKey" to cleanImageKey,
@@ -380,7 +500,6 @@ class StoreRepository(
       val orderRef = db.collection("orders").document()
 
       db.runTransaction { transaction ->
-        // Firestore transactions require all reads before any writes
         val snapshots = groupedByProduct.keys.associateWith { productId ->
           val ref = db.collection("products").document(productId)
           ref to transaction.get(ref)
@@ -391,6 +510,7 @@ class StoreRepository(
         var pantsCount = 0L
         var shirtsRevenue = 0.0
         var pantsRevenue = 0.0
+        val distinctCategories = mutableSetOf<String>()
         val summaryParts = mutableListOf<String>()
         val sizeTags = mutableListOf<String>()
 
@@ -404,12 +524,14 @@ class StoreRepository(
 
           val mutableSizes = freshProduct.sizeStock.toMutableMap()
           var unitsForProduct = 0L
+          val catUpper = freshProduct.category.trim().uppercase().ifEmpty { GarmentCategory.CAMISA.code }
+          distinctCategories += catUpper
 
           itemsForProduct.forEach { cartItem ->
             val currentStock = mutableSizes[cartItem.size] ?: 0L
             if (currentStock < cartItem.quantity) {
               throw IllegalStateException(
-                "Stock insuficiente para ${freshProduct.name} talla ${cartItem.size} (quedan $currentStock)."
+                "Stock insuficiente para ${freshProduct.name} talla ${cartItem.size}."
               )
             }
             mutableSizes[cartItem.size] = currentStock - cartItem.quantity
@@ -417,10 +539,10 @@ class StoreRepository(
             val linePrice = freshProduct.price * cartItem.quantity
             computedTotalAmount += linePrice
 
-            if (freshProduct.categoryEnum() == GarmentCategory.CAMISA) {
+            if (catUpper == GarmentCategory.CAMISA.code) {
               shirtsCount += cartItem.quantity
               shirtsRevenue += linePrice
-            } else {
+            } else if (catUpper == GarmentCategory.PANTALON.code) {
               pantsCount += cartItem.quantity
               pantsRevenue += linePrice
             }
@@ -443,10 +565,10 @@ class StoreRepository(
           )
         }
 
-        val primaryCategory = when {
-          shirtsCount > 0L && pantsCount > 0L -> "MIXTO"
-          pantsCount > 0L -> GarmentCategory.PANTALON.code
-          else -> GarmentCategory.CAMISA.code
+        val primaryCategory = if (distinctCategories.size == 1) {
+          distinctCategories.first().take(40)
+        } else {
+          "MIXTO"
         }
 
         val safeSummary = summaryParts.joinToString(", ").take(400)

@@ -15,8 +15,7 @@
         },
         "category": {
           "type": "string",
-          "enum": ["CAMISA", "PANTALON"],
-          "description": "Garment category."
+          "description": "Dynamic product category code (e.g. CAMISA, PANTALON, GORRAS, ZAPATOS)."
         },
         "catalogScope": {
           "type": "string",
@@ -100,8 +99,7 @@
         },
         "primaryCategory": {
           "type": "string",
-          "enum": ["CAMISA", "PANTALON", "MIXTO"],
-          "description": "Category classification of the order."
+          "description": "Category code of the order or MIXTO."
         },
         "totalUnits": {
           "type": "integer",
@@ -161,6 +159,20 @@
         "updatedAt"
       ]
     },
+    "StoreCategory": {
+      "title": "StoreCategory",
+      "description": "Dynamic storefront category tab configurable from the Admin Panel.",
+      "type": "object",
+      "properties": {
+        "code": { "type": "string" },
+        "displayName": { "type": "string" },
+        "singularName": { "type": "string" },
+        "defaultSizes": { "type": "array" },
+        "sortOrder": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["code", "displayName", "singularName", "defaultSizes", "sortOrder", "createdAt"]
+    },
     "AdminMarker": {
       "title": "AdminMarker",
       "description": "Marker document indicating an admin UID.",
@@ -175,9 +187,13 @@
     }
   },
   "firestore": {
+    "/categories/{categoryId}": {
+      "schema": { "$ref": "#/entities/StoreCategory" },
+      "description": "Storefront dynamic category tabs."
+    },
     "/products/{productId}": {
       "schema": { "$ref": "#/entities/Product" },
-      "description": "Storefront clothing catalog of shirts and pants."
+      "description": "Storefront product catalog."
     },
     "/orders/{orderId}": {
       "schema": { "$ref": "#/entities/Order" },

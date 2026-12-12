@@ -32,6 +32,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.AttachMoney
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Inventory2
@@ -39,6 +40,7 @@ import androidx.compose.material.icons.filled.Receipt
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.ShoppingBag
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -74,12 +76,14 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.example.data.BcvRateState
 import com.example.data.model.Order
 import com.example.data.model.OrderStatus
 import com.example.data.model.Product
 import com.example.data.model.SalesStats
-import com.example.data.model.categoryEnum
+import com.example.data.model.StoreCategory
+import com.example.data.model.resolveCategoryLabel
 import com.example.data.model.sortedSizeEntries
 import com.example.data.model.totalStock
 import com.example.ui.UiState
@@ -89,8 +93,9 @@ import com.example.ui.components.formatBcvRate
 import com.example.ui.components.formatOrderDate
 import com.example.ui.components.formatUsd
 import com.example.ui.components.formatVes
+import com.example.ui.theme.BcvBannerBorder
+import com.example.ui.theme.BcvBannerSurface
 import com.example.ui.theme.BlueContainer
-import com.example.ui.theme.BlueLight
 import com.example.ui.theme.BluePrimary
 import com.example.ui.theme.CoralSoldOut
 import com.example.ui.theme.EmeraldAvailable
@@ -102,6 +107,7 @@ import com.example.ui.theme.PriceUsdGreen
 @Composable
 fun AdminDashboardScreen(
   productsState: UiState<List<Product>>,
+  categories: List<StoreCategory>,
   salesStats: SalesStats,
   bcvRateState: BcvRateState,
   isSaving: Boolean,
@@ -109,13 +115,15 @@ fun AdminDashboardScreen(
     existingId: String?,
     name: String,
     description: String,
-    category: com.example.data.model.GarmentCategory,
+    categoryCode: String,
     price: Double,
     available: Boolean,
     imageKey: String,
     sizeStock: Map<String, Long>,
     onSuccess: () -> Unit,
   ) -> Unit,
+  onAddCategory: (String) -> Unit,
+  onDeleteCategory: (StoreCategory) -> Unit,
   onQuickUpdatePrice: (Product, Double, () -> Unit) -> Unit,
   onToggleAvailability: (Product) -> Unit,
   onDeleteProduct: (Product) -> Unit,
@@ -124,7 +132,7 @@ fun AdminDashboardScreen(
   onRefreshBcvRate: () -> Unit,
   modifier: Modifier = Modifier,
 ) {
-  var adminTabIndex by remember { mutableIntStateOf(0) } // 0 = Estadísticas en Vivo, 1 = Prendas
+  var adminTabIndex by remember { mutableIntStateOf(0) } // 0 = Estadísticas en Vivo, 1 = Productos y Pestañas
   var showEditor by remember { mutableStateOf(false) }
   var editingProduct by remember { mutableStateOf<Product?>(null) }
   var productPendingDelete by remember { mutableStateOf<Product?>(null) }
@@ -149,10 +157,11 @@ fun AdminDashboardScreen(
             Text(
               text = "Panel Administrador",
               style = MaterialTheme.typography.headlineLarge,
+              fontWeight = FontWeight.Bold,
               color = MaterialTheme.colorScheme.onBackground,
             )
             Text(
-              text = "Estadísticas en tiempo real, precios, tallas y disponibilidad.",
+              text = "Pestañas de categorías, precios, tallas y estadísticas.",
               style = MaterialTheme.typography.bodySmall,
               color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -180,7 +189,7 @@ fun AdminDashboardScreen(
             ),
             modifier = Modifier.testTag("admin_tab_stats"),
           ) {
-            Text("Estadísticas en Vivo")
+            Text("Estadísticas en Vivo", fontWeight = FontWeight.Bold)
           }
           SegmentedButton(
             selected = adminTabIndex == 1,
@@ -192,7 +201,7 @@ fun AdminDashboardScreen(
             ),
             modifier = Modifier.testTag("admin_tab_inventory"),
           ) {
-            Text("Prendas y Tallas")
+            Text("Productos y Pestañas", fontWeight = FontWeight.Bold)
           }
         }
       }
@@ -208,6 +217,7 @@ fun AdminDashboardScreen(
           Text(
             text = "Pedidos Recientes en Tiempo Real",
             style = MaterialTheme.typography.titleLarge,
+            fontWeight = FontWeight.Bold,
             color = MaterialTheme.colorScheme.onBackground,
           )
         }
@@ -220,7 +230,7 @@ fun AdminDashboardScreen(
               modifier = Modifier.fillMaxWidth(),
             ) {
               Text(
-                text = "Aún no hay ventas registradas. Cuando un cliente confirme una compra, las métricas y pedidos aparecerán aquí en vivo.",
+                text = "Aún no hay ventas registradas. Cuando un cliente solicite un producto, las métricas aparecerán aquí en vivo.",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(18.dp),
@@ -237,29 +247,33 @@ fun AdminDashboardScreen(
         }
       } else {
         item {
-          Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
+          CategoryTabsManagerCard(
+            categories = categories,
+            isSaving = isSaving,
+            onAddCategory = onAddCategory,
+            onDeleteCategory = onDeleteCategory,
+          )
+        }
+
+        item {
+          Button(
+            onClick = {
+              editingProduct = null
+              showEditor = true
+            },
+            colors = ButtonDefaults.buttonColors(
+              containerColor = MaterialTheme.colorScheme.primary,
+              contentColor = MaterialTheme.colorScheme.onPrimary,
+            ),
+            shape = MaterialTheme.shapes.small,
+            modifier = Modifier
+              .fillMaxWidth()
+              .height(48.dp)
+              .testTag("admin_add_product_button"),
           ) {
-            Button(
-              onClick = {
-                editingProduct = null
-                showEditor = true
-              },
-              colors = ButtonDefaults.buttonColors(
-                containerColor = MaterialTheme.colorScheme.primary,
-                contentColor = MaterialTheme.colorScheme.onPrimary,
-              ),
-              shape = MaterialTheme.shapes.small,
-              modifier = Modifier
-                .weight(1f)
-                .height(48.dp)
-                .testTag("admin_add_product_button"),
-            ) {
-              Icon(Icons.Filled.Add, contentDescription = null, modifier = Modifier.size(18.dp))
-              Spacer(Modifier.width(6.dp))
-              Text("Agregar Prenda", fontWeight = FontWeight.Bold)
-            }
+            Icon(Icons.Filled.Add, contentDescription = null, modifier = Modifier.size(18.dp))
+            Spacer(Modifier.width(6.dp))
+            Text("Agregar Producto", fontWeight = FontWeight.Bold)
           }
         }
 
@@ -300,7 +314,7 @@ fun AdminDashboardScreen(
                   onClick = onSeedCatalog,
                   modifier = Modifier.fillMaxWidth(),
                 ) {
-                  Text("Cargar Catálogo Inicial de Camisas y Pantalones")
+                  Text("Cargar Catálogo Inicial")
                 }
               }
             } else if (isWideScreen) {
@@ -314,6 +328,7 @@ fun AdminDashboardScreen(
                     Box(modifier = Modifier.weight(1f)) {
                       AdminProductManageCard(
                         product = product,
+                        categories = categories,
                         bcvRateState = bcvRateState,
                         onToggleAvailability = { onToggleAvailability(product) },
                         onQuickEditPrice = { productPendingQuickPrice = product },
@@ -334,6 +349,7 @@ fun AdminDashboardScreen(
               items(productsState.data, key = { it.id }) { product ->
                 AdminProductManageCard(
                   product = product,
+                  categories = categories,
                   bcvRateState = bcvRateState,
                   onToggleAvailability = { onToggleAvailability(product) },
                   onQuickEditPrice = { productPendingQuickPrice = product },
@@ -356,11 +372,12 @@ fun AdminDashboardScreen(
   if (showEditor) {
     AdminProductEditorSheet(
       existingProduct = editingProduct,
+      categories = categories,
       bcvRateState = bcvRateState,
       isSaving = isSaving,
       onDismiss = { showEditor = false },
-      onSave = { id, name, desc, cat, price, avail, img, sizes ->
-        onSaveProduct(id, name, desc, cat, price, avail, img, sizes) {
+      onSave = { id, name, desc, catCode, price, avail, img, sizes ->
+        onSaveProduct(id, name, desc, catCode, price, avail, img, sizes) {
           showEditor = false
         }
       },
@@ -371,8 +388,8 @@ fun AdminDashboardScreen(
     AlertDialog(
       onDismissRequest = { productPendingDelete = null },
       containerColor = MaterialTheme.colorScheme.surface,
-      title = { Text("Eliminar prenda") },
-      text = { Text("¿Deseas eliminar \"${target.name}\" del catálogo de Apex Moda? Esta acción no se puede deshacer.") },
+      title = { Text("Eliminar producto", fontWeight = FontWeight.Bold) },
+      text = { Text("¿Deseas eliminar \"${target.name}\" del catálogo de Apex Moda?") },
       confirmButton = {
         Button(
           onClick = {
@@ -403,7 +420,7 @@ fun AdminDashboardScreen(
     AlertDialog(
       onDismissRequest = { if (!isSaving) productPendingQuickPrice = null },
       containerColor = MaterialTheme.colorScheme.surface,
-      title = { Text("Editar precio") },
+      title = { Text("Editar precio", fontWeight = FontWeight.Bold) },
       text = {
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
           Text(
@@ -471,15 +488,141 @@ fun AdminDashboardScreen(
   }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun CategoryTabsManagerCard(
+  categories: List<StoreCategory>,
+  isSaving: Boolean,
+  onAddCategory: (String) -> Unit,
+  onDeleteCategory: (StoreCategory) -> Unit,
+) {
+  var newCategoryText by remember { mutableStateOf("") }
+  val quickPresets = remember { listOf("Gorras", "Zapatos", "Chaquetas", "Otros") }
+
+  Surface(
+    shape = MaterialTheme.shapes.medium,
+    color = MaterialTheme.colorScheme.surface,
+    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+    modifier = Modifier.fillMaxWidth(),
+  ) {
+    Column(
+      modifier = Modifier.padding(14.dp),
+      verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+      Text(
+        text = "Pestañas / Categorías de la Tienda",
+        style = MaterialTheme.typography.titleMedium,
+        fontWeight = FontWeight.Bold,
+        color = MaterialTheme.colorScheme.onSurface,
+      )
+
+      FlowRow(
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+      ) {
+        categories.forEach { cat ->
+          Surface(
+            shape = RoundedCornerShape(50),
+            color = BlueContainer.copy(alpha = 0.7f),
+            border = BorderStroke(1.dp, BluePrimary.copy(alpha = 0.45f)),
+          ) {
+            Row(
+              modifier = Modifier.padding(
+                start = 12.dp,
+                end = if (categories.size > 1) 4.dp else 12.dp,
+                top = 4.dp,
+                bottom = 4.dp,
+              ),
+              verticalAlignment = Alignment.CenterVertically,
+              horizontalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+              Text(
+                text = cat.displayName,
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = FontWeight.Bold,
+                color = BluePrimary,
+              )
+              if (categories.size > 1) {
+                IconButton(
+                  onClick = { onDeleteCategory(cat) },
+                  enabled = !isSaving,
+                  modifier = Modifier.size(28.dp),
+                ) {
+                  Icon(
+                    imageVector = Icons.Filled.Close,
+                    contentDescription = "Quitar pestaña ${cat.displayName}",
+                    tint = BluePrimary,
+                    modifier = Modifier.size(16.dp),
+                  )
+                }
+              }
+            }
+          }
+        }
+      }
+
+      Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+      ) {
+        OutlinedTextField(
+          value = newCategoryText,
+          onValueChange = { newCategoryText = it.take(40) },
+          label = { Text("Nueva pestaña (ej. Gorras, Zapatos)") },
+          singleLine = true,
+          modifier = Modifier
+            .weight(1f)
+            .testTag("admin_new_category_input"),
+        )
+        Button(
+          onClick = {
+            val clean = newCategoryText.trim()
+            if (clean.isNotEmpty()) {
+              onAddCategory(clean)
+              newCategoryText = ""
+            }
+          },
+          enabled = !isSaving && newCategoryText.trim().isNotEmpty(),
+          shape = MaterialTheme.shapes.small,
+          modifier = Modifier
+            .height(52.dp)
+            .testTag("admin_add_category_button"),
+        ) {
+          Text("Agregar", fontWeight = FontWeight.Bold)
+        }
+      }
+
+      val missingPresets = quickPresets.filter { preset ->
+        categories.none { it.displayName.equals(preset, ignoreCase = true) }
+      }
+      if (missingPresets.isNotEmpty()) {
+        FlowRow(
+          horizontalArrangement = Arrangement.spacedBy(8.dp),
+          verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+          missingPresets.forEach { preset ->
+            AssistChip(
+              onClick = { onAddCategory(preset) },
+              enabled = !isSaving,
+              label = { Text("+ $preset", fontWeight = FontWeight.Bold) },
+            )
+          }
+        }
+      }
+    }
+  }
+}
+
 @Composable
 private fun AdminBcvRateRow(
   bcvRateState: BcvRateState,
   onRefresh: () -> Unit,
 ) {
   Surface(
-    shape = MaterialTheme.shapes.small,
-    color = OnyxBlack,
-    border = BorderStroke(1.dp, BluePrimary.copy(alpha = 0.55f)),
+    shape = MaterialTheme.shapes.medium,
+    color = BcvBannerSurface,
+    border = BorderStroke(1.dp, BcvBannerBorder.copy(alpha = 0.65f)),
     modifier = Modifier
       .fillMaxWidth()
       .testTag("admin_bcv_rate_banner"),
@@ -487,45 +630,45 @@ private fun AdminBcvRateRow(
     Row(
       modifier = Modifier
         .fillMaxWidth()
-        .padding(start = 14.dp, end = 6.dp, top = 6.dp, bottom = 6.dp),
+        .padding(start = 14.dp, end = 6.dp, top = 8.dp, bottom = 8.dp),
       horizontalArrangement = Arrangement.SpaceBetween,
       verticalAlignment = Alignment.CenterVertically,
     ) {
-      Column(modifier = Modifier.weight(1f)) {
+      Row(
+        modifier = Modifier.weight(1f),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+      ) {
+        Text(
+          text = "Tasa BCV",
+          style = MaterialTheme.typography.labelSmall,
+          fontSize = 11.sp,
+          color = BlueContainer,
+        )
         Text(
           text = when {
-            bcvRateState.rate != null ->
-              "Tasa BCV hoy: ${formatBcvRate(bcvRateState.rate)} / USD"
-            bcvRateState.isLoading -> "Consultando tasa BCV oficial..."
-            else -> bcvRateState.errorMessage ?: "Tasa BCV no disponible"
+            bcvRateState.rate != null -> formatBcvRate(bcvRateState.rate)
+            bcvRateState.isLoading -> "..."
+            else -> "No disp."
           },
-          style = MaterialTheme.typography.labelMedium,
+          fontSize = 21.sp,
           fontWeight = FontWeight.Bold,
           color = PriceBcvYellow,
           maxLines = 1,
           overflow = TextOverflow.Ellipsis,
         )
-        if (bcvRateState.updatedAtText.isNotBlank()) {
-          Text(
-            text = "Actualizada ${bcvRateState.updatedAtText} · Reflejo inmediato en tienda",
-            style = MaterialTheme.typography.labelSmall,
-            color = BlueContainer,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-          )
-        }
       }
       IconButton(
         onClick = onRefresh,
         enabled = !bcvRateState.isLoading,
         modifier = Modifier
-          .size(48.dp)
+          .size(44.dp)
           .testTag("admin_refresh_bcv_button"),
       ) {
         Icon(
           imageVector = Icons.Filled.Refresh,
           contentDescription = "Actualizar tasa BCV",
-          tint = BlueLight,
+          tint = BlueContainer,
           modifier = Modifier.size(18.dp),
         )
       }
@@ -603,7 +746,7 @@ private fun LiveStatsOverviewSection(
           modifier = Modifier.weight(1f),
         )
         StatKpiCard(
-          title = "Stock Disponible",
+          title = "Stock en Inventario",
           value = "${stats.totalInventoryUnits} und.",
           icon = Icons.Filled.Inventory2,
           subtitle = if (stats.outOfStockCount > 0) "${stats.outOfStockCount} agotadas/pausadas" else "Todo activo",
@@ -639,7 +782,7 @@ private fun LiveStatsOverviewSection(
           modifier = Modifier.weight(1f),
         )
         StatKpiCard(
-          title = "Stock Disponible",
+          title = "Stock en Inventario",
           value = "${stats.totalInventoryUnits} und.",
           icon = Icons.Filled.Inventory2,
           subtitle = if (stats.outOfStockCount > 0) "${stats.outOfStockCount} agotadas/pausadas" else "Todo activo",
@@ -648,7 +791,6 @@ private fun LiveStatsOverviewSection(
       }
     }
 
-    // Category Breakdown Bar: Camisas vs Pantalones
     Surface(
       shape = MaterialTheme.shapes.medium,
       color = MaterialTheme.colorScheme.surface,
@@ -666,11 +808,13 @@ private fun LiveStatsOverviewSection(
           Text(
             text = "Camisas vs. Pantalones",
             style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.Bold,
             color = MaterialTheme.colorScheme.onSurface,
           )
           Text(
             text = "Ticket prom. ${formatUsd(stats.averageTicket)}",
             style = MaterialTheme.typography.labelMedium,
+            fontWeight = FontWeight.Bold,
             color = MaterialTheme.colorScheme.primary,
           )
         }
@@ -743,6 +887,7 @@ private fun LiveStatsOverviewSection(
                 Text(
                   text = "Talla $size · $count",
                   style = MaterialTheme.typography.labelSmall,
+                  fontWeight = FontWeight.Bold,
                   color = MaterialTheme.colorScheme.primary,
                   modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
                 )
@@ -817,6 +962,7 @@ private fun StatKpiCard(
 @Composable
 private fun AdminProductManageCard(
   product: Product,
+  categories: List<StoreCategory>,
   bcvRateState: BcvRateState,
   onToggleAvailability: () -> Unit,
   onQuickEditPrice: () -> Unit,
@@ -853,7 +999,7 @@ private fun AdminProductManageCard(
             verticalAlignment = Alignment.CenterVertically,
           ) {
             Text(
-              text = product.categoryEnum().singularName,
+              text = resolveCategoryLabel(product.category, categories, singular = true),
               style = MaterialTheme.typography.labelMedium,
               fontWeight = FontWeight.Bold,
               color = BluePrimary,
@@ -954,7 +1100,7 @@ private fun AdminProductManageCard(
         ) {
           Icon(
             imageVector = Icons.Filled.Delete,
-            contentDescription = "Eliminar prenda",
+            contentDescription = "Eliminar producto",
             tint = MaterialTheme.colorScheme.error,
           )
         }

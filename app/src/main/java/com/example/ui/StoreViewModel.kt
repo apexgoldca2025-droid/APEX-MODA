@@ -9,11 +9,12 @@ import com.example.data.BcvRateState
 import com.example.data.StoreRepository
 import com.example.data.WhatsAppOrderHelper
 import com.example.data.model.CartItem
-import com.example.data.model.GarmentCategory
+import com.example.data.model.DEFAULT_STORE_CATEGORIES
 import com.example.data.model.Order
 import com.example.data.model.OrderStatus
 import com.example.data.model.Product
 import com.example.data.model.SalesStats
+import com.example.data.model.StoreCategory
 import com.example.data.model.totalStock
 import com.google.firebase.firestore.FirebaseFirestoreException
 import kotlinx.coroutines.CancellationException
@@ -62,6 +63,13 @@ class StoreViewModel(
       initialValue = UiState.Loading,
     )
 
+  val categories: StateFlow<List<StoreCategory>> = repository.observeCategories()
+    .stateIn(
+      scope = viewModelScope,
+      started = SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS),
+      initialValue = DEFAULT_STORE_CATEGORIES,
+    )
+
   val allOrdersState: StateFlow<UiState<List<Order>>> = isAdmin
     .flatMapLatest { admin ->
       if (admin) {
@@ -86,8 +94,8 @@ class StoreViewModel(
     initialValue = SalesStats(),
   )
 
-  private val _selectedCategory = MutableStateFlow<GarmentCategory?>(null)
-  val selectedCategory: StateFlow<GarmentCategory?> = _selectedCategory.asStateFlow()
+  private val _selectedCategory = MutableStateFlow<String?>(null)
+  val selectedCategory: StateFlow<String?> = _selectedCategory.asStateFlow()
 
   private val _searchQuery = MutableStateFlow("")
   val searchQuery: StateFlow<String> = _searchQuery.asStateFlow()
@@ -104,15 +112,6 @@ class StoreViewModel(
   private val _bcvRateState = MutableStateFlow(BcvRateState(isLoading = true))
   val bcvRateState: StateFlow<BcvRateState> = _bcvRateState.asStateFlow()
 
-  private val _customerName = MutableStateFlow(userDisplayName?.trim().orEmpty())
-  val customerName: StateFlow<String> = _customerName.asStateFlow()
-
-  private val _customerPhone = MutableStateFlow("")
-  val customerPhone: StateFlow<String> = _customerPhone.asStateFlow()
-
-  private val _customerAddress = MutableStateFlow("")
-  val customerAddress: StateFlow<String> = _customerAddress.asStateFlow()
-
   val accountEmail: String = userEmail.orEmpty()
 
   init {
@@ -120,6 +119,9 @@ class StoreViewModel(
     viewModelScope.launch {
       val adminStatus = repository.checkAdminAccess(currentUserId, userEmail)
       _isAdmin.value = adminStatus
+      if (adminStatus) {
+        repository.ensureDefaultCategories()
+      }
     }
     viewModelScope.launch {
       combine(isAdmin, productsState) { admin, state -> admin to state }
@@ -145,8 +147,8 @@ class StoreViewModel(
     }
   }
 
-  fun setCategoryFilter(category: GarmentCategory?) {
-    _selectedCategory.value = category
+  fun setCategoryFilter(categoryCode: String?) {
+    _selectedCategory.value = categoryCode
   }
 
   fun setSearchQuery(query: String) {
@@ -165,16 +167,43 @@ class StoreViewModel(
     _snackbarMessage.value = null
   }
 
-  fun updateCustomerName(value: String) {
-    _customerName.value = value.take(80)
+  fun addCategory(displayName: String) {
+    if (_isSavingAdmin.value) return
+    val clean = displayName.trim()
+    if (clean.isEmpty()) {
+      _snackbarMessage.value = "Escribe el nombre de la pestaña."
+      return
+    }
+    viewModelScope.launch {
+      _isSavingAdmin.value = true
+      val result = repository.addCategory(clean)
+      _isSavingAdmin.value = false
+      result.fold(
+        onSuccess = { added ->
+          _snackbarMessage.value = "Pestaña \"${added.displayName}\" agregada."
+        },
+        onFailure = { error ->
+          _snackbarMessage.value = error.localizedMessage ?: "No se pudo agregar la pestaña."
+        },
+      )
+    }
   }
 
-  fun updateCustomerPhone(value: String) {
-    _customerPhone.value = value.take(30)
-  }
-
-  fun updateCustomerAddress(value: String) {
-    _customerAddress.value = value.take(160)
+  fun deleteCategory(category: StoreCategory) {
+    if (_isSavingAdmin.value) return
+    viewModelScope.launch {
+      _isSavingAdmin.value = true
+      val result = repository.deleteCategory(category.id)
+      _isSavingAdmin.value = false
+      if (result.isSuccess) {
+        if (_selectedCategory.value.equals(category.code, ignoreCase = true)) {
+          _selectedCategory.value = null
+        }
+        _snackbarMessage.value = "Pestaña \"${category.displayName}\" eliminada."
+      } else {
+        _snackbarMessage.value = result.exceptionOrNull()?.localizedMessage ?: "No se pudo eliminar la pestaña."
+      }
+    }
   }
 
   fun orderSingleViaWhatsApp(
@@ -184,7 +213,7 @@ class StoreViewModel(
     quantity: Int = 1,
   ) {
     if (!product.available) {
-      _snackbarMessage.value = "Esta prenda no está disponible en este momento."
+      _snackbarMessage.value = "Este producto no está disponible en este momento."
       return
     }
     val stockForSize = product.sizeStock[size] ?: 0L
@@ -193,17 +222,14 @@ class StoreViewModel(
       return
     }
     val safeQty = quantity.coerceIn(1, stockForSize.toInt())
-    val activeName = _customerName.value.ifBlank { userDisplayName ?: "Cliente Apex Moda" }
+    val activeName = userDisplayName?.takeIf { it.isNotBlank() } ?: "Cliente Apex Moda"
 
     val message = WhatsAppOrderHelper.buildSingleGarmentMessage(
       product = product,
       size = size,
       quantity = safeQty,
       bcvRateState = _bcvRateState.value,
-      customerName = activeName,
-      customerEmail = accountEmail,
-      customerPhone = _customerPhone.value,
-      customerAddress = _customerAddress.value,
+      categories = categories.value,
     )
 
     val launched = WhatsAppOrderHelper.openWhatsApp(context, message)
@@ -240,7 +266,7 @@ class StoreViewModel(
     existingProductId: String?,
     name: String,
     description: String,
-    category: GarmentCategory,
+    categoryCode: String,
     price: Double,
     available: Boolean,
     imageKey: String,
@@ -254,7 +280,7 @@ class StoreViewModel(
         existingProductId = existingProductId,
         name = name,
         description = description,
-        category = category,
+        categoryCode = categoryCode,
         price = price,
         available = available,
         imageKey = imageKey,
@@ -264,14 +290,14 @@ class StoreViewModel(
       result.fold(
         onSuccess = {
           _snackbarMessage.value = if (existingProductId == null) {
-            "Prenda agregada al catálogo."
+            "Producto agregado al catálogo."
           } else {
-            "Prenda actualizada correctamente."
+            "Producto actualizado correctamente."
           }
           onSuccess()
         },
         onFailure = { error ->
-          _snackbarMessage.value = error.localizedMessage ?: "Error al guardar la prenda."
+          _snackbarMessage.value = error.localizedMessage ?: "Error al guardar el producto."
         },
       )
     }
@@ -309,9 +335,9 @@ class StoreViewModel(
     viewModelScope.launch {
       val result = repository.deleteProduct(product.id)
       _snackbarMessage.value = if (result.isSuccess) {
-        "Prenda eliminada: ${product.name}"
+        "Producto eliminado: ${product.name}"
       } else {
-        result.exceptionOrNull()?.localizedMessage ?: "Error al eliminar la prenda."
+        result.exceptionOrNull()?.localizedMessage ?: "Error al eliminar el producto."
       }
     }
   }

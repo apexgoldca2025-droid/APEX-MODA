@@ -4,6 +4,8 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -52,17 +54,20 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.example.data.BcvRateState
+import com.example.data.model.DEFAULT_STORE_CATEGORIES
 import com.example.data.model.GarmentCategory
 import com.example.data.model.Product
+import com.example.data.model.StoreCategory
 import com.example.data.model.StudioPhotoPreset
-import com.example.data.model.categoryEnum
+import com.example.data.model.suggestDefaultSizesForCategory
 import com.example.ui.components.GarmentImage
 import com.example.ui.components.formatVes
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun AdminProductEditorSheet(
   existingProduct: Product?,
+  categories: List<StoreCategory>,
   bcvRateState: BcvRateState,
   isSaving: Boolean,
   onDismiss: () -> Unit,
@@ -70,7 +75,7 @@ fun AdminProductEditorSheet(
     existingId: String?,
     name: String,
     description: String,
-    category: GarmentCategory,
+    categoryCode: String,
     price: Double,
     available: Boolean,
     imageKey: String,
@@ -79,13 +84,16 @@ fun AdminProductEditorSheet(
 ) {
   val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
   val isEditing = existingProduct != null
+  val activeCategories = categories.ifEmpty { DEFAULT_STORE_CATEGORIES }
 
   var name by remember(existingProduct?.id) { mutableStateOf(existingProduct?.name ?: "") }
   var description by remember(existingProduct?.id) {
     mutableStateOf(existingProduct?.description ?: "")
   }
-  var category by remember(existingProduct?.id) {
-    mutableStateOf(existingProduct?.categoryEnum() ?: GarmentCategory.CAMISA)
+  var categoryCode by remember(existingProduct?.id) {
+    mutableStateOf(
+      existingProduct?.category ?: activeCategories.firstOrNull()?.code ?: GarmentCategory.CAMISA.code
+    )
   }
   var priceText by remember(existingProduct?.id) {
     mutableStateOf(
@@ -106,7 +114,12 @@ fun AdminProductEditorSheet(
       if (existingProduct != null && existingProduct.sizeStock.isNotEmpty()) {
         putAll(existingProduct.sizeStock)
       } else {
-        GarmentCategory.CAMISA.defaultSizes.forEach { put(it, 6L) }
+        val initialSizes = activeCategories
+          .firstOrNull { it.code.equals(categoryCode, ignoreCase = true) }
+          ?.defaultSizes
+          ?.ifEmpty { suggestDefaultSizesForCategory(categoryCode) }
+          ?: GarmentCategory.CAMISA.defaultSizes
+        initialSizes.forEach { put(it, 6L) }
       }
     }
   }
@@ -128,28 +141,38 @@ fun AdminProductEditorSheet(
       verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
       Text(
-        text = if (isEditing) "Editar Prenda" else "Agregar Nueva Prenda",
+        text = if (isEditing) "Editar Producto" else "Agregar Nuevo Producto",
         style = MaterialTheme.typography.headlineMedium,
+        fontWeight = FontWeight.Bold,
         color = MaterialTheme.colorScheme.onSurface,
       )
 
-      Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        GarmentCategory.entries.forEach { cat ->
+      FlowRow(
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+      ) {
+        activeCategories.forEach { cat ->
           FilterChip(
-            selected = category == cat,
+            selected = categoryCode.equals(cat.code, ignoreCase = true),
             onClick = {
-              category = cat
+              categoryCode = cat.code
               if (!isEditing) {
                 sizeStockMap.clear()
-                cat.defaultSizes.forEach { sizeStockMap[it] = 6L }
-                imageKey = if (cat == GarmentCategory.CAMISA) {
-                  StudioPhotoPreset.SHIRT_OBSIDIAN.key
-                } else {
+                val sizes = cat.defaultSizes.ifEmpty { suggestDefaultSizesForCategory(cat.displayName) }
+                sizes.forEach { sizeStockMap[it] = 6L }
+                imageKey = if (cat.code.equals(GarmentCategory.PANTALON.code, ignoreCase = true)) {
                   StudioPhotoPreset.PANTS_CHARCOAL.key
+                } else {
+                  StudioPhotoPreset.SHIRT_OBSIDIAN.key
                 }
               }
             },
-            label = { Text(cat.singularName) },
+            label = {
+              Text(
+                text = cat.singularName.ifBlank { cat.displayName },
+                fontWeight = FontWeight.Bold,
+              )
+            },
             colors = FilterChipDefaults.filterChipColors(
               selectedContainerColor = MaterialTheme.colorScheme.primary,
               selectedLabelColor = MaterialTheme.colorScheme.onPrimary,
@@ -162,8 +185,8 @@ fun AdminProductEditorSheet(
       OutlinedTextField(
         value = name,
         onValueChange = { name = it.take(80) },
-        label = { Text("Nombre de la prenda") },
-        placeholder = { Text("Ej. Camisa Oxford Dorada") },
+        label = { Text("Nombre del producto") },
+        placeholder = { Text("Ej. Gorra Apex Azul, Camisa Oxford...") },
         singleLine = true,
         modifier = Modifier
           .fillMaxWidth()
@@ -217,7 +240,7 @@ fun AdminProductEditorSheet(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
           ) {
             Text(
-              text = if (available) "Disponible" else "Pausada",
+              text = if (available) "Activa" else "Pausada",
               style = MaterialTheme.typography.labelLarge,
             )
             Switch(
@@ -236,6 +259,7 @@ fun AdminProductEditorSheet(
       Text(
         text = "Fotografía de estudio (o URL HTTPS)",
         style = MaterialTheme.typography.titleSmall,
+        fontWeight = FontWeight.Bold,
         color = MaterialTheme.colorScheme.onSurface,
       )
 
@@ -289,8 +313,9 @@ fun AdminProductEditorSheet(
         verticalAlignment = Alignment.CenterVertically,
       ) {
         Text(
-          text = "Tallas y Stock Disponible",
+          text = "Tallas y Stock",
           style = MaterialTheme.typography.titleSmall,
+          fontWeight = FontWeight.Bold,
           color = MaterialTheme.colorScheme.onSurface,
         )
         Text(
@@ -365,7 +390,7 @@ fun AdminProductEditorSheet(
           OutlinedTextField(
             value = newSizeInput,
             onValueChange = { newSizeInput = it.uppercase().take(8) },
-            label = { Text("Nueva talla (ej. XXL, 38)") },
+            label = { Text("Nueva talla (ej. XXL, 42, ÚNICA)") },
             singleLine = true,
             modifier = Modifier
               .weight(1f)
@@ -407,7 +432,7 @@ fun AdminProductEditorSheet(
         onClick = {
           val parsedPrice = priceText.replace(",", ".").toDoubleOrNull()
           when {
-            name.trim().isEmpty() -> validationError = "Ingresa el nombre de la prenda."
+            name.trim().isEmpty() -> validationError = "Ingresa el nombre del producto."
             parsedPrice == null || parsedPrice < 0.0 || parsedPrice > 100000.0 ->
               validationError = "Ingresa un precio válido entre 0 y 100,000."
             sizeStockMap.isEmpty() -> validationError = "Agrega al menos una talla."
@@ -417,7 +442,7 @@ fun AdminProductEditorSheet(
                 existingProduct?.id,
                 name.trim(),
                 description.trim(),
-                category,
+                categoryCode,
                 parsedPrice,
                 available,
                 imageKey.trim(),
@@ -445,7 +470,7 @@ fun AdminProductEditorSheet(
           )
         } else {
           Text(
-            text = if (isEditing) "Guardar Cambios" else "Publicar Prenda",
+            text = if (isEditing) "Guardar Cambios" else "Publicar Producto",
             style = MaterialTheme.typography.labelLarge,
             fontWeight = FontWeight.Bold,
           )

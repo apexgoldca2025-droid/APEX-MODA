@@ -5,6 +5,7 @@ import com.google.firebase.Timestamp
 import com.google.firebase.firestore.DocumentId
 import com.google.firebase.firestore.IgnoreExtraProperties
 import com.google.firebase.firestore.ServerTimestamp
+import java.text.Normalizer
 
 enum class GarmentCategory(
   val code: String,
@@ -19,6 +20,79 @@ enum class GarmentCategory(
     fun fromCode(raw: String?): GarmentCategory =
       entries.firstOrNull { it.code.equals(raw, ignoreCase = true) } ?: CAMISA
   }
+}
+
+@Keep
+@IgnoreExtraProperties
+data class StoreCategory(
+  @DocumentId val id: String = "",
+  val code: String = "",
+  val displayName: String = "",
+  val singularName: String = "",
+  val defaultSizes: List<String> = emptyList(),
+  val sortOrder: Long = 0L,
+  @ServerTimestamp val createdAt: Timestamp? = null,
+)
+
+val DEFAULT_STORE_CATEGORIES: List<StoreCategory> = listOf(
+  StoreCategory(
+    id = "cat_camisa",
+    code = "CAMISA",
+    displayName = "Camisas",
+    singularName = "Camisa",
+    defaultSizes = listOf("S", "M", "L", "XL"),
+    sortOrder = 1L,
+  ),
+  StoreCategory(
+    id = "cat_pantalon",
+    code = "PANTALON",
+    displayName = "Pantalones",
+    singularName = "Pantalón",
+    defaultSizes = listOf("28", "30", "32", "34", "36"),
+    sortOrder = 2L,
+  ),
+)
+
+fun normalizeCategoryCode(rawName: String): String {
+  val normalized = Normalizer.normalize(rawName.trim(), Normalizer.Form.NFD)
+    .replace(Regex("\\p{InCombiningDiacriticalMarks}+"), "")
+    .uppercase()
+    .replace(Regex("[^A-Z0-9]+"), "_")
+    .trim('_')
+  return normalized.ifEmpty { "OTROS" }.take(40)
+}
+
+fun suggestDefaultSizesForCategory(name: String): List<String> {
+  val lower = name.lowercase()
+  return when {
+    lower.contains("zapato") || lower.contains("calzado") || lower.contains("tenis") || lower.contains("bota") ->
+      listOf("38", "39", "40", "41", "42", "43")
+    lower.contains("gorra") || lower.contains("sombrero") || lower.contains("accesorio") || lower.contains("bolso") || lower.contains("reloj") || lower.contains("otro") ->
+      listOf("Única")
+    lower.contains("pantal") || lower.contains("jean") || lower.contains("short") ->
+      listOf("28", "30", "32", "34", "36")
+    else -> listOf("S", "M", "L", "XL")
+  }
+}
+
+fun resolveCategoryLabel(
+  rawCode: String,
+  categories: List<StoreCategory> = DEFAULT_STORE_CATEGORIES,
+  singular: Boolean = false,
+): String {
+  val match = categories.firstOrNull { it.code.equals(rawCode, ignoreCase = true) }
+  if (match != null) {
+    return if (singular && match.singularName.isNotBlank()) match.singularName else match.displayName
+  }
+  val legacy = GarmentCategory.entries.firstOrNull { it.code.equals(rawCode, ignoreCase = true) }
+  if (legacy != null) {
+    return if (singular) legacy.singularName else legacy.displayName
+  }
+  return rawCode
+    .replace('_', ' ')
+    .lowercase()
+    .replaceFirstChar { if (it.isLowerCase()) it.titlecase() else it.toString() }
+    .ifBlank { "Producto" }
 }
 
 enum class OrderStatus(val code: String, val displayName: String) {
@@ -38,7 +112,7 @@ enum class StudioPhotoPreset(val key: String, val label: String, val categoryHin
   SHIRT_IVORY("shirt_ivory", "Camisa Lino Marfil", GarmentCategory.CAMISA),
   PANTS_CHARCOAL("pants_charcoal", "Pantalón Sastre Carbón", GarmentCategory.PANTALON),
   PANTS_SAND("pants_sand", "Pantalón Chino Arena", GarmentCategory.PANTALON),
-  HERO_BOUTIQUE("hero_banner", "Colección Boutique Oro", GarmentCategory.CAMISA),
+  HERO_BOUTIQUE("hero_banner", "Colección Boutique", GarmentCategory.CAMISA),
 }
 
 @Keep
@@ -104,8 +178,8 @@ data class SalesStats(
 )
 
 private val STANDARD_SIZE_ORDER = listOf(
-  "XS", "S", "M", "L", "XL", "XXL",
-  "26", "28", "30", "32", "34", "36", "38", "40",
+  "ÚNICA", "UNICA", "XS", "S", "M", "L", "XL", "XXL",
+  "26", "28", "30", "32", "34", "36", "38", "39", "40", "41", "42", "43", "44",
 )
 
 fun Product.categoryEnum(): GarmentCategory = GarmentCategory.fromCode(category)
