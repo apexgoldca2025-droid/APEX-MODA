@@ -397,7 +397,7 @@ fun GarmentImage(
       contentScale = contentScale,
       modifier = modifier,
     )
-  } else if (imageKey.startsWith("http://") || imageKey.startsWith("https://")) {
+  } else if (imageKey.startsWith("http://") || imageKey.startsWith("https://") || imageKey.startsWith("data:image/")) {
     AsyncImage(
       model = imageKey,
       contentDescription = contentDescription,

@@ -32,7 +32,7 @@
         },
         "imageKey": {
           "type": "string",
-          "description": "Preset studio photo key or HTTPS image URL."
+          "description": "Preset studio photo key, HTTPS image URL, or compressed JPEG data URL (up to 200000 chars)."
         },
         "sizeStock": {
           "type": "object",

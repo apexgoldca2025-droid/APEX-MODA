@@ -353,7 +353,7 @@ fun AdminProductEditorSheet(
 
       OutlinedTextField(
         value = imageKey,
-        onValueChange = { imageKey = it.take(300) },
+        onValueChange = { imageKey = it.take(200000) },
         label = { Text("Clave de foto o URL HTTPS") },
         singleLine = true,
         modifier = Modifier.fillMaxWidth(),

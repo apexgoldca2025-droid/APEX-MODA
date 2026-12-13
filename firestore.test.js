@@ -81,10 +81,41 @@ beforeEach(async () => {
   }
 });
 
-test("Unauthenticated user: cannot read or write products or orders", async () => {
+test("Unauthenticated visitor: can read PUBLIC catalog/categories/settings for shared links, cannot write or read orders", async () => {
+  await testEnv.withSecurityRulesDisabled(async (ctx) => {
+    const now = new Date(Date.now() - 2000);
+    await ctx.firestore().collection("categories").doc("cat_camisa").set({
+      code: "CAMISA",
+      displayName: "Camisas",
+      singularName: "Camisa",
+      defaultSizes: ["S", "M", "L", "XL"],
+      sortOrder: 1,
+      createdAt: now,
+    });
+    await ctx.firestore().collection("products").doc("prod_public").set(validProductPayload());
+    await ctx.firestore().collection("settings").doc("embroidery_pricing").set({
+      prices: { "1 bordado": 15, "2 bordados": 18 },
+      updatedAt: now,
+    });
+    await ctx.firestore().collection("orders").doc("ord_private").set(validOrderPayload(ALICE_UID));
+  });
+
   const unauthDb = testEnv.unauthenticatedContext().firestore();
-  await assertFails(unauthDb.collection("products").where("catalogScope", "==", "PUBLIC").get());
+  await assertSucceeds(unauthDb.collection("categories").get());
+  await assertSucceeds(unauthDb.collection("products").where("catalogScope", "==", "PUBLIC").get());
+  await assertSucceeds(unauthDb.collection("settings").doc("embroidery_pricing").get());
+
+  // Unauthenticated visitors cannot write anything or read orders
+  await assertFails(unauthDb.collection("products").get());
   await assertFails(unauthDb.collection("products").doc("prod_1").set(validProductPayload()));
+  await assertFails(unauthDb.collection("categories").doc("cat_hack").set({
+    code: "HACK",
+    displayName: "Hack",
+    singularName: "Hack",
+    defaultSizes: ["S"],
+    sortOrder: 9,
+    createdAt: new Date(Date.now() - 1000),
+  }));
   await assertFails(unauthDb.collection("orders").where("userId", "==", ALICE_UID).get());
   await assertFails(unauthDb.collection("orders").doc("ord_1").set(validOrderPayload(ALICE_UID)));
 });
@@ -215,19 +246,30 @@ test("Categories: admin can add/delete custom tabs like Gorras and create produc
     createdAt: new Date(Date.now() - 1000),
   };
 
-  await assertFails(unauthDb.collection("categories").get());
+  await assertSucceeds(unauthDb.collection("categories").get());
   await assertFails(aliceDb.collection("categories").doc("cat_gorras").set(catPayload));
   await assertSucceeds(adminDb.collection("categories").doc("cat_gorras").set(catPayload));
   await assertSucceeds(aliceDb.collection("categories").get());
 
-  // Admin can publish a product in custom category GORRAS with embroideryPrices
+  // Admin can publish a product in custom category GORRAS with embroideryPrices & compressed data URL
   await assertSucceeds(
     adminDb.collection("products").doc("prod_gorra_1").set(
       validProductPayload({
         name: "Gorra Azul Apex",
         category: "GORRAS",
+        imageKey: "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/",
         sizeStock: { "ÚNICA": 10 },
         embroideryPrices: { "1 bordado": 15, "2 bordados": 18, "3 bordados": 21 }
+      })
+    )
+  );
+  // Reject oversized imageKey (> 200000 chars)
+  await assertFails(
+    adminDb.collection("products").doc("prod_gorra_big").set(
+      validProductPayload({
+        name: "Gorra Oversized",
+        category: "GORRAS",
+        imageKey: "x".repeat(200005),
       })
     )
   );

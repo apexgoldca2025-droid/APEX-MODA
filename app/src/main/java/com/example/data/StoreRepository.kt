@@ -464,7 +464,7 @@ class StoreRepository(
       require(price in 0.0..100000.0) { "El precio debe estar entre $0 y $100,000." }
       require(cleanSizes.size in 1..12) { "Debes configurar entre 1 y 12 tallas." }
       require(cleanEmbroidery.size <= 10) { "Máximo 10 opciones de bordado." }
-      require(cleanImageKey.length in 1..300) { "La referencia de imagen es inválida." }
+      require(cleanImageKey.length in 1..200000) { "La referencia de imagen es inválida." }
 
       if (targetId == null) {
         val ref = db.collection("products").document()

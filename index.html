@@ -703,6 +703,52 @@
       gap: 8px;
     }
 
+    .cloud-card {
+      background: #ffffff;
+      border: 1.5px solid var(--blue);
+      border-radius: var(--radius);
+      padding: 12px 14px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .cloud-status-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .cloud-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 999px;
+      background: #f59e0b;
+      flex-shrink: 0;
+    }
+
+    .cloud-dot.online { background: var(--usd-green); }
+    .cloud-dot.error { background: var(--coral); }
+
+    .img-upload-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .img-preview-thumb {
+      width: 56px;
+      height: 56px;
+      border-radius: 8px;
+      object-fit: cover;
+      border: 1px solid var(--border);
+      background: var(--surface-var);
+      flex-shrink: 0;
+    }
+
     .hidden { display: none !important; }
   </style>
 </head>
@@ -757,6 +803,23 @@
           <button class="btn-outline" onclick="switchView('store')">← Ver Tienda</button>
           <button class="btn-danger" onclick="resetAdminStats()">Restablecer Ingresos y Solicitudes</button>
           <button class="btn-blue" onclick="openAdminEditor(null)">+ Agregar Producto</button>
+        </div>
+      </div>
+
+      <div class="cloud-card" style="margin-top: 12px;">
+        <div>
+          <div class="cloud-status-row">
+            <span id="cloudDot" class="cloud-dot"></span>
+            <span id="cloudStatusTitle" style="font-size: 14px; font-weight: 700; color: var(--black);">Conectando con el servidor en la nube...</span>
+          </div>
+          <div id="cloudStatusSub" style="font-size: 12px; color: var(--muted); margin-top: 2px;">
+            Inicia sesión con tu cuenta Google de administrador para que todo lo que agregues o modifiques se actualice en todos los enlaces compartidos.
+          </div>
+        </div>
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+          <button id="btnAdminGoogleLogin" class="btn-blue" onclick="cloudSignInAdmin()">Conectar Google Admin</button>
+          <button id="btnAdminPushSeed" class="btn-outline hidden" onclick="cloudSyncLocalToServer()">Subir catálogo a la nube</button>
+          <button id="btnAdminLogout" class="btn-danger hidden" onclick="cloudSignOutAdmin()">Cerrar sesión</button>
         </div>
       </div>
 
@@ -834,8 +897,26 @@
         <div id="edEmbroideryGrid" class="emb-admin-grid-modal"></div>
       </div>
       <div class="field-group">
-        <label for="edImg">Imagen (ruta relativa o URL)</label>
-        <input id="edImg" type="text" />
+        <label for="edImg">Imagen (subir foto, elegir estilo o pegar URL)</label>
+        <div class="img-upload-row">
+          <img id="edImgPreview" class="img-preview-thumb" src="" alt="Vista previa" />
+          <div style="flex:1; min-width: 180px; display:flex; flex-direction:column; gap:6px;">
+            <input id="edImg" type="text" placeholder="URL https://... o sube una foto" oninput="updateEditorImgPreview()" />
+            <div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center;">
+              <label class="btn-outline" style="display:inline-flex; align-items:center; justify-content:center; padding:6px 12px; font-size:12px; cursor:pointer;">
+                Subir foto
+                <input id="edImgFile" type="file" accept="image/*" class="hidden" onchange="handleAdminImageFile(this)" />
+              </label>
+              <select id="edImgPreset" style="min-height:36px; width:auto; font-size:12px; padding:4px 8px;" onchange="applyEditorPresetImage(this.value)">
+                <option value="">Estilo de estudio...</option>
+                <option value="shirt_obsidian">Camisa Negra</option>
+                <option value="shirt_ivory">Camisa Marfil</option>
+                <option value="pants_charcoal">Pantalón Carbón</option>
+                <option value="pants_sand">Pantalón Arena</option>
+              </select>
+            </div>
+          </div>
+        </div>
       </div>
       <div class="field-group">
         <label for="edSizes">Tallas y stock (formato: S:5, M:9, L:7 o ÚNICA:12)</label>
@@ -1252,17 +1333,142 @@
       window.open(`https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(msg)}`, "_blank");
     }
 
+    const PRESET_TO_WEB_IMG = {
+      shirt_obsidian: "app/src/main/res/drawable/img_shirt_obsidian_1797088985683.jpg",
+      shirt_ivory: "app/src/main/res/drawable/img_shirt_ivory_1797088989736.jpg",
+      pants_charcoal: "app/src/main/res/drawable/img_pants_charcoal_1797088986225.jpg",
+      pants_sand: "app/src/main/res/drawable/img_pants_sand_1797088986623.jpg",
+      hero_banner: "app/src/main/res/drawable/img_hero_banner_1797088985173.jpg"
+    };
+
+    function resolveWebImage(rawKey, catCode = "") {
+      const k = (rawKey || "").trim();
+      if (PRESET_TO_WEB_IMG[k]) return PRESET_TO_WEB_IMG[k];
+      if (k.startsWith("http://") || k.startsWith("https://") || k.startsWith("data:image/") || k.startsWith("app/src/main/")) {
+        return k;
+      }
+      return String(catCode || "").toUpperCase() === "PANTALON"
+        ? PRESET_TO_WEB_IMG.pants_charcoal
+        : PRESET_TO_WEB_IMG.shirt_obsidian;
+    }
+
+    function toFirestoreImageKey(webImg, catCode = "") {
+      const val = (webImg || "").trim();
+      for (const [k, path] of Object.entries(PRESET_TO_WEB_IMG)) {
+        if (val === path || val === k) return k;
+      }
+      if (val.startsWith("http://") || val.startsWith("https://") || val.startsWith("data:image/")) {
+        return val.slice(0, 200000);
+      }
+      return String(catCode || "").toUpperCase() === "PANTALON" ? "pants_charcoal" : "shirt_obsidian";
+    }
+
+    function updateEditorImgPreview() {
+      const img = document.getElementById("edImgPreview");
+      const val = document.getElementById("edImg").value.trim();
+      const cat = document.getElementById("edCat").value;
+      if (img) img.src = resolveWebImage(val, cat);
+    }
+
+    function applyEditorPresetImage(presetKey) {
+      if (!presetKey || !PRESET_TO_WEB_IMG[presetKey]) return;
+      document.getElementById("edImg").value = PRESET_TO_WEB_IMG[presetKey];
+      updateEditorImgPreview();
+    }
+
+    function handleAdminImageFile(inputEl) {
+      const file = inputEl && inputEl.files && inputEl.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        const imgObj = new Image();
+        imgObj.onload = () => {
+          const maxDim = 560;
+          let w = imgObj.width || 560;
+          let h = imgObj.height || 560;
+          if (w > maxDim || h > maxDim) {
+            if (w >= h) { h = Math.round(h * maxDim / w); w = maxDim; }
+            else { w = Math.round(w * maxDim / h); h = maxDim; }
+          }
+          const canvas = document.createElement("canvas");
+          canvas.width = w;
+          canvas.height = h;
+          const ctx = canvas.getContext("2d");
+          ctx.drawImage(imgObj, 0, 0, w, h);
+          let dataUrl = canvas.toDataURL("image/jpeg", 0.72);
+          if (dataUrl.length > 180000) {
+            dataUrl = canvas.toDataURL("image/jpeg", 0.5);
+          }
+          document.getElementById("edImg").value = dataUrl;
+          updateEditorImgPreview();
+        };
+        imgObj.src = reader.result;
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function cloudSignInAdmin() {
+      if (window.ApexCloud && window.ApexCloud.signInAdmin) {
+        window.ApexCloud.signInAdmin();
+      } else {
+        alert("El servicio de nube aún se está cargando. Intenta de nuevo en un momento.");
+      }
+    }
+
+    function cloudSignOutAdmin() {
+      if (window.ApexCloud && window.ApexCloud.signOutAdmin) {
+        window.ApexCloud.signOutAdmin();
+      }
+    }
+
+    function cloudSyncLocalToServer() {
+      if (window.ApexCloud && window.ApexCloud.pushFullCatalog) {
+        window.ApexCloud.pushFullCatalog(categories, products, embroideryPrices);
+      }
+    }
+
+    window.applyCloudCategories = function(cloudCats) {
+      if (!Array.isArray(cloudCats) || cloudCats.length === 0) return;
+      categories = cloudCats;
+      if (activeCategory !== "ALL" && !categories.some(c => c.code === activeCategory)) {
+        activeCategory = "ALL";
+      }
+      saveState();
+      renderStore();
+      if (currentView === "admin") renderAdmin();
+    };
+
+    window.applyCloudProducts = function(cloudProds, isAuthoritative) {
+      if (!isAuthoritative && (!Array.isArray(cloudProds) || cloudProds.length === 0)) return;
+      products = cloudProds;
+      saveState();
+      renderStore();
+      if (currentView === "admin") renderAdmin();
+    };
+
+    window.applyCloudEmbroideryPrices = function(cloudPrices) {
+      if (!cloudPrices || typeof cloudPrices !== "object") return;
+      embroideryPrices = { ...DEFAULT_EMBROIDERY_PRICES, ...cloudPrices };
+      saveState();
+      renderStore();
+      if (currentView === "admin") renderAdmin();
+    };
+
     function addCategoryByName(label) {
-      const clean = (label || "").trim();
+      const clean = (label || "").trim().slice(0, 40);
       if (!clean) return;
       const code = normalizeCatCode(clean);
       if (categories.some(c => c.code === code || c.label.toLowerCase() === clean.toLowerCase())) {
         return alert("Esa pestaña ya existe.");
       }
-      categories.push({ code, label: clean, defaultSizes: suggestSizes(clean) });
+      const newCat = { code, label: clean, defaultSizes: suggestSizes(clean), sortOrder: categories.length + 1 };
+      categories.push(newCat);
       saveState();
       renderAdminCategories();
       renderStore();
+      if (window.ApexCloud && window.ApexCloud.canWrite()) {
+        window.ApexCloud.saveCategory(newCat);
+      }
     }
 
     function addNewCategoryFromInput() {
@@ -1275,11 +1481,15 @@
 
     function deleteCategoryTab(code) {
       if (categories.length <= 1) return;
+      const target = categories.find(c => c.code === code);
       categories = categories.filter(c => c.code !== code);
       if (activeCategory === code) activeCategory = "ALL";
       saveState();
       renderAdminCategories();
       renderStore();
+      if (target && window.ApexCloud && window.ApexCloud.canWrite()) {
+        window.ApexCloud.deleteCategory(target._docId || (`cat_${code.toLowerCase()}`));
+      }
     }
 
     function renderAdminCategories() {
@@ -1330,6 +1540,9 @@
       if (statusEl) statusEl.textContent = "Precios guardados ✓";
       renderAdmin();
       renderStore();
+      if (window.ApexCloud && window.ApexCloud.canWrite()) {
+        window.ApexCloud.saveEmbroideryPrices(next, products);
+      }
     }
 
     function renderAdmin() {
@@ -1384,17 +1597,31 @@
       stats = { orders: 0, units: 0, revenue: 0 };
       saveState();
       renderAdmin();
+      if (window.ApexCloud && window.ApexCloud.canWrite()) {
+        window.ApexCloud.resetCloudSales();
+      }
     }
 
     function toggleAdminAvail(id) {
       const p = products.find(x => x.id === id);
-      if (p) { p.available = !p.available; saveState(); renderAdmin(); }
+      if (p) {
+        p.available = !p.available;
+        saveState();
+        renderAdmin();
+        if (window.ApexCloud && window.ApexCloud.canWrite()) {
+          window.ApexCloud.toggleAvailability(id, p.available);
+        }
+      }
     }
 
     function deleteAdminProduct(id) {
       products = products.filter(x => x.id !== id);
       saveState();
       renderAdmin();
+      renderStore();
+      if (window.ApexCloud && window.ApexCloud.canWrite()) {
+        window.ApexCloud.deleteProduct(id);
+      }
     }
 
     function populateEditorCategorySelect(selectedCode) {
@@ -1465,7 +1692,11 @@
       document.getElementById("edName").value = p ? p.name : "";
       document.getElementById("edDesc").value = p ? p.description : "";
       document.getElementById("edPrice").value = p ? p.price : 85;
-      document.getElementById("edImg").value = p ? p.image : "app/src/main/res/drawable/img_shirt_obsidian_1797088985683.jpg";
+      document.getElementById("edImg").value = p ? p.image : PRESET_TO_WEB_IMG.shirt_obsidian;
+      const fileEl = document.getElementById("edImgFile");
+      if (fileEl) fileEl.value = "";
+      const presetEl = document.getElementById("edImgPreset");
+      if (presetEl) presetEl.value = "";
       renderEditorEmbroideryFields(p);
       if (p) {
         document.getElementById("edSizes").value = Object.entries(p.sizeStock).map(([k, v]) => `${k}:${v}`).join(", ");
@@ -1475,6 +1706,7 @@
       toggleEditorEmbroideryVisibility();
       document.getElementById("edAvail").checked = p ? p.available : true;
       updateEditorBcvHint();
+      updateEditorImgPreview();
       document.getElementById("adminEditorModal").classList.add("open");
     }
 
@@ -1488,7 +1720,7 @@
     }
 
     function saveAdminProduct() {
-      const name = document.getElementById("edName").value.trim();
+      const name = document.getElementById("edName").value.trim().slice(0, 80);
       const catCode = document.getElementById("edCat").value;
       const isCap = isCapCodeOrName(catCode, name);
       let price = Number(document.getElementById("edPrice").value);
@@ -1497,7 +1729,9 @@
       const sizeStock = {};
       document.getElementById("edSizes").value.split(",").forEach(part => {
         const [k, v] = part.split(":").map(x => x && x.trim());
-        if (k) sizeStock[k.toUpperCase()] = Math.max(0, Number(v || 0));
+        if (k && Object.keys(sizeStock).length < 12) {
+          sizeStock[k.toUpperCase()] = Math.max(0, Math.round(Number(v || 0)));
+        }
       });
       if (Object.keys(sizeStock).length === 0) return alert("Agrega al menos una talla (ej. M:5).");
 
@@ -1514,14 +1748,16 @@
         }
       }
 
+      const rawImg = document.getElementById("edImg").value.trim() || PRESET_TO_WEB_IMG.shirt_obsidian;
       const payload = {
         id: editingId || ("apex_" + Date.now()),
         name,
-        description: document.getElementById("edDesc").value.trim(),
+        description: document.getElementById("edDesc").value.trim().slice(0, 400),
         category: catCode,
         price,
         available: document.getElementById("edAvail").checked,
-        image: document.getElementById("edImg").value.trim() || "app/src/main/res/drawable/img_shirt_obsidian_1797088985683.jpg",
+        image: rawImg,
+        imageKey: toFirestoreImageKey(rawImg, catCode),
         sizeStock
       };
       if (prodEmbPrices) payload.embroideryPrices = prodEmbPrices;
@@ -1535,11 +1771,434 @@
       closeAdminEditor();
       renderAdmin();
       renderStore();
+      if (window.ApexCloud && window.ApexCloud.canWrite()) {
+        window.ApexCloud.saveProduct(payload, Boolean(editingId));
+      }
     }
 
     window.addEventListener("resize", () => renderStore());
     renderStore();
     fetchBcvRate();
+  </script>
+
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.0/firebase-app.js";
+    import {
+      getAuth,
+      GoogleAuthProvider,
+      signInWithPopup,
+      signInWithRedirect,
+      getRedirectResult,
+      signOut,
+      onAuthStateChanged
+    } from "https://www.gstatic.com/firebasejs/11.6.0/firebase-auth.js";
+    import {
+      getFirestore,
+      collection,
+      doc,
+      query,
+      where,
+      getDocs,
+      setDoc,
+      updateDoc,
+      deleteDoc,
+      writeBatch,
+      onSnapshot,
+      serverTimestamp
+    } from "https://www.gstatic.com/firebasejs/11.6.0/firebase-firestore.js";
+
+    const FIREBASE_CONFIG = {
+      apiKey: "AIzaSyDa1TCXXQ9urCgpq5dQuewiLJCS07PfBNE",
+      authDomain: "gen-lang-client-0918239912.firebaseapp.com",
+      projectId: "gen-lang-client-0918239912",
+      storageBucket: "gen-lang-client-0918239912.firebasestorage.app",
+      messagingSenderId: "614717570844",
+      appId: "1:614717570844:android:08e67ba050d6ac42f9c4d9"
+    };
+    const DATABASE_ID = "ai-studio-android-apexmoda-8de59898-a787-4e7e-b7d0-7e8b1de99d5c";
+    const ADMIN_EMAIL = "belandrialfredo@gmail.com";
+
+    const app = initializeApp(FIREBASE_CONFIG);
+    const auth = getAuth(app);
+    const db = getFirestore(app, DATABASE_ID);
+    const provider = new GoogleAuthProvider();
+
+    let currentUser = null;
+    let isVerifiedAdmin = false;
+    let cloudCatalogReady = false;
+    let lastCloudProductCount = 0;
+    const cloudProductIds = new Set();
+    const cloudCategoryIds = new Set();
+
+    function updateCloudBanner(state, title, sub) {
+      const dot = document.getElementById("cloudDot");
+      const titleEl = document.getElementById("cloudStatusTitle");
+      const subEl = document.getElementById("cloudStatusSub");
+      const btnLogin = document.getElementById("btnAdminGoogleLogin");
+      const btnPush = document.getElementById("btnAdminPushSeed");
+      const btnLogout = document.getElementById("btnAdminLogout");
+      if (dot) {
+        dot.classList.remove("online", "error");
+        if (state === "online") dot.classList.add("online");
+        if (state === "error") dot.classList.add("error");
+      }
+      if (titleEl && title) titleEl.textContent = title;
+      if (subEl && sub) subEl.textContent = sub;
+      if (btnLogin) btnLogin.classList.toggle("hidden", Boolean(currentUser));
+      if (btnPush) btnPush.classList.toggle("hidden", !isVerifiedAdmin);
+      if (btnLogout) btnLogout.classList.toggle("hidden", !currentUser);
+    }
+
+    function refreshBannerFromAuth() {
+      if (isVerifiedAdmin) {
+        updateCloudBanner(
+          "online",
+          `Nube conectada en tiempo real (${currentUser.email})`,
+          "Todo lo que agregues o edites se sube automáticamente al servidor y se actualiza al instante en todos los enlaces compartidos."
+        );
+      } else if (currentUser) {
+        updateCloudBanner(
+          "error",
+          `Sesión iniciada como ${currentUser.email || "usuario"} (sin permisos de administrador)`,
+          `Conéctate con ${ADMIN_EMAIL} para publicar cambios en la nube.`
+        );
+      } else {
+        updateCloudBanner(
+          cloudCatalogReady ? "online" : "connecting",
+          cloudCatalogReady ? "Tienda sincronizada en vivo desde la nube" : "Conectando con el servidor en la nube...",
+          "Inicia sesión con tu cuenta Google de administrador para que los cambios que hagas aquí se suban y actualicen en todos los enlaces compartidos."
+        );
+      }
+    }
+
+    getRedirectResult(auth).catch(err => {
+      console.warn("Auth redirect check:", err);
+    });
+
+    onAuthStateChanged(auth, async (user) => {
+      currentUser = user;
+      isVerifiedAdmin = false;
+      if (user) {
+        if ((user.email || "").toLowerCase() === ADMIN_EMAIL && user.emailVerified) {
+          isVerifiedAdmin = true;
+        } else {
+          try {
+            const snap = await getDocs(query(collection(db, "admins")));
+            isVerifiedAdmin = snap.docs.some(d => d.id === user.uid);
+          } catch (_) {
+            isVerifiedAdmin = false;
+          }
+        }
+      }
+      refreshBannerFromAuth();
+      if (isVerifiedAdmin && lastCloudProductCount === 0) {
+        await window.ApexCloud.pushFullCatalog(
+          JSON.parse(localStorage.getItem("apex_moda_categories_v1") || "[]"),
+          JSON.parse(localStorage.getItem("apex_moda_products_v1") || "[]"),
+          JSON.parse(localStorage.getItem("apex_moda_embroidery_v1") || "{}"),
+          true
+        );
+      }
+    });
+
+    onSnapshot(collection(db, "categories"), (snapshot) => {
+      cloudCatalogReady = true;
+      cloudCategoryIds.clear();
+      const list = snapshot.docs.map(d => {
+        cloudCategoryIds.add(d.id);
+        const data = d.data() || {};
+        return {
+          _docId: d.id,
+          code: data.code || d.id,
+          label: data.displayName || data.code || d.id,
+          defaultSizes: Array.isArray(data.defaultSizes) ? data.defaultSizes : ["S", "M", "L", "XL"],
+          sortOrder: Number(data.sortOrder || 0)
+        };
+      }).sort((a, b) => (a.sortOrder - b.sortOrder) || a.label.localeCompare(b.label));
+      if (list.length > 0) {
+        window.applyCloudCategories(list);
+      }
+      refreshBannerFromAuth();
+    }, (err) => {
+      console.warn("Firestore categories listener:", err);
+    });
+
+    onSnapshot(query(collection(db, "products"), where("catalogScope", "==", "PUBLIC")), (snapshot) => {
+      cloudCatalogReady = true;
+      const hadCloudDocsBefore = lastCloudProductCount > 0;
+      lastCloudProductCount = snapshot.size;
+      cloudProductIds.clear();
+      const list = snapshot.docs.map(d => {
+        cloudProductIds.add(d.id);
+        const data = d.data() || {};
+        const cat = data.category || "CAMISA";
+        const key = data.imageKey || "shirt_obsidian";
+        return {
+          id: d.id,
+          name: data.name || "",
+          description: data.description || "",
+          category: cat,
+          price: Number(data.price || 0),
+          available: data.available !== false,
+          imageKey: key,
+          image: window.resolveWebImage ? window.resolveWebImage(key, cat) : key,
+          sizeStock: data.sizeStock || {},
+          embroideryPrices: data.embroideryPrices || undefined,
+          _createdSec: data.createdAt && data.createdAt.seconds ? data.createdAt.seconds : 0
+        };
+      }).sort((a, b) => b._createdSec - a._createdSec);
+
+      window.applyCloudProducts(list, hadCloudDocsBefore || list.length > 0);
+      refreshBannerFromAuth();
+    }, (err) => {
+      console.warn("Firestore products listener:", err);
+    });
+
+    onSnapshot(doc(db, "settings", "embroidery_pricing"), (snap) => {
+      if (snap.exists() && snap.data() && snap.data().prices) {
+        window.applyCloudEmbroideryPrices(snap.data().prices);
+      }
+    }, (err) => {
+      console.warn("Firestore settings listener:", err);
+    });
+
+    window.ApexCloud = {
+      canWrite() {
+        return Boolean(currentUser && isVerifiedAdmin);
+      },
+
+      async signInAdmin() {
+        try {
+          await signInWithPopup(auth, provider);
+        } catch (err) {
+          if (err && (err.code === "auth/popup-blocked" || err.code === "auth/operation-not-supported-in-this-browser")) {
+            await signInWithRedirect(auth, provider);
+          } else if (err && err.code === "auth/unauthorized-domain") {
+            updateCloudBanner(
+              "error",
+              `Autoriza el dominio "${window.location.hostname}" en Firebase Auth`,
+              `Para publicar cambios desde ${window.location.hostname}, agrega ese dominio en Firebase Console -> Authentication -> Settings -> Authorized domains (los cambios hechos desde la app Android o el enlace de AI Studio también se actualizan aquí al instante).`
+            );
+          } else {
+            alert("No se pudo iniciar sesión: " + (err && err.message ? err.message : err));
+          }
+        }
+      },
+
+      async signOutAdmin() {
+        await signOut(auth);
+      },
+
+      async saveCategory(cat) {
+        const docId = `cat_${String(cat.code || "otros").toLowerCase()}`.slice(0, 64);
+        const baseData = {
+          code: String(cat.code).slice(0, 40),
+          displayName: String(cat.label).slice(0, 40),
+          singularName: String(cat.label).slice(0, 40),
+          defaultSizes: (cat.defaultSizes || ["S", "M", "L", "XL"]).slice(0, 12),
+          sortOrder: Number(cat.sortOrder || 1)
+        };
+        try {
+          if (cloudCategoryIds.has(docId)) {
+            await updateDoc(doc(db, "categories", docId), baseData);
+          } else {
+            await setDoc(doc(db, "categories", docId), {
+              ...baseData,
+              createdAt: serverTimestamp()
+            });
+          }
+        } catch (err) {
+          console.error("saveCategory error:", err);
+          alert("Error subiendo pestaña a la nube: " + (err.message || err));
+        }
+      },
+
+      async deleteCategory(docId) {
+        try {
+          await deleteDoc(doc(db, "categories", docId));
+        } catch (err) {
+          console.error("deleteCategory error:", err);
+        }
+      },
+
+      async saveProduct(p, isEdit) {
+        try {
+          const cleanSizes = {};
+          Object.entries(p.sizeStock || {}).slice(0, 12).forEach(([k, v]) => {
+            cleanSizes[String(k).trim().toUpperCase()] = Math.max(0, Math.round(Number(v || 0)));
+          });
+          const payload = {
+            name: String(p.name || "").trim().slice(0, 80),
+            description: String(p.description || "").trim().slice(0, 400),
+            category: String(p.category || "CAMISA").trim().slice(0, 40),
+            price: Math.max(0, Math.min(100000, Number(p.price || 0))),
+            available: Boolean(p.available),
+            imageKey: String(p.imageKey || "shirt_obsidian").slice(0, 200000),
+            sizeStock: cleanSizes,
+            updatedAt: serverTimestamp()
+          };
+          if (p.embroideryPrices && Object.keys(p.embroideryPrices).length > 0) {
+            payload.embroideryPrices = p.embroideryPrices;
+          }
+          if (p.id && cloudProductIds.has(p.id)) {
+            await updateDoc(doc(db, "products", p.id), payload);
+          } else {
+            const targetRef = p.id && /^[a-zA-Z0-9_-]{1,128}$/.test(p.id)
+              ? doc(db, "products", p.id)
+              : doc(collection(db, "products"));
+            await setDoc(targetRef, {
+              ...payload,
+              catalogScope: "PUBLIC",
+              totalSold: 0,
+              revenueGenerated: 0,
+              createdAt: serverTimestamp()
+            });
+          }
+        } catch (err) {
+          console.error("saveProduct error:", err);
+          alert("Error subiendo producto a la nube: " + (err.message || err));
+        }
+      },
+
+      async toggleAvailability(productId, available) {
+        if (!cloudProductIds.has(productId)) return;
+        try {
+          await updateDoc(doc(db, "products", productId), {
+            available: Boolean(available),
+            updatedAt: serverTimestamp()
+          });
+        } catch (err) {
+          console.error("toggleAvailability error:", err);
+        }
+      },
+
+      async deleteProduct(productId) {
+        if (!cloudProductIds.has(productId)) return;
+        try {
+          await deleteDoc(doc(db, "products", productId));
+        } catch (err) {
+          console.error("deleteProduct error:", err);
+        }
+      },
+
+      async saveEmbroideryPrices(pricesMap, currentProducts) {
+        try {
+          const batch = writeBatch(db);
+          batch.set(doc(db, "settings", "embroidery_pricing"), {
+            prices: pricesMap,
+            updatedAt: serverTimestamp()
+          });
+          const basePrice = pricesMap["1 bordado"];
+          (currentProducts || []).forEach(p => {
+            const hay = `${p.category || ""} ${p.name || ""}`.toLowerCase();
+            if (hay.includes("gorr") || hay.includes("cachucha") || hay.includes("visera")) {
+              if (p.id && cloudProductIds.has(p.id)) {
+                batch.update(doc(db, "products", p.id), {
+                  embroideryPrices: pricesMap,
+                  price: basePrice !== undefined ? Number(basePrice) : Number(p.price || 15),
+                  updatedAt: serverTimestamp()
+                });
+              }
+            }
+          });
+          await batch.commit();
+        } catch (err) {
+          console.error("saveEmbroideryPrices error:", err);
+          alert("Error guardando precios en la nube: " + (err.message || err));
+        }
+      },
+
+      async resetCloudSales() {
+        try {
+          const ordersSnap = await getDocs(collection(db, "orders"));
+          const prodsSnap = await getDocs(collection(db, "products"));
+          const ops = [];
+          ordersSnap.docs.forEach(d => ops.push(batch => batch.delete(d.ref)));
+          prodsSnap.docs.forEach(d => ops.push(batch => batch.update(d.ref, {
+            totalSold: 0,
+            revenueGenerated: 0,
+            updatedAt: serverTimestamp()
+          })));
+          for (let i = 0; i < ops.length; i += 450) {
+            const batch = writeBatch(db);
+            ops.slice(i, i + 450).forEach(fn => fn(batch));
+            await batch.commit();
+          }
+        } catch (err) {
+          console.error("resetCloudSales error:", err);
+        }
+      },
+
+      async pushFullCatalog(cats, prods, embPrices, silent = false) {
+        if (!this.canWrite()) return;
+        try {
+          const batch = writeBatch(db);
+          (cats || []).forEach((c, idx) => {
+            const docId = `cat_${String(c.code || "otros").toLowerCase()}`.slice(0, 64);
+            const catData = {
+              code: String(c.code).slice(0, 40),
+              displayName: String(c.label).slice(0, 40),
+              singularName: String(c.label).slice(0, 40),
+              defaultSizes: (c.defaultSizes || ["S", "M", "L", "XL"]).slice(0, 12),
+              sortOrder: Number(c.sortOrder || (idx + 1))
+            };
+            if (cloudCategoryIds.has(docId)) {
+              batch.update(doc(db, "categories", docId), catData);
+            } else {
+              batch.set(doc(db, "categories", docId), { ...catData, createdAt: serverTimestamp() });
+            }
+          });
+          (prods || []).forEach(p => {
+            const docId = (p.id && /^[a-zA-Z0-9_-]{1,128}$/.test(p.id)) ? p.id : `apex_${Date.now()}`;
+            const cleanSizes = {};
+            Object.entries(p.sizeStock || {}).slice(0, 12).forEach(([k, v]) => {
+              cleanSizes[String(k).trim().toUpperCase()] = Math.max(0, Math.round(Number(v || 0)));
+            });
+            const mutableData = {
+              name: String(p.name || "").trim().slice(0, 80),
+              description: String(p.description || "").trim().slice(0, 400),
+              category: String(p.category || "CAMISA").trim().slice(0, 40),
+              price: Math.max(0, Number(p.price || 0)),
+              available: p.available !== false,
+              imageKey: window.toFirestoreImageKey ? window.toFirestoreImageKey(p.image || p.imageKey, p.category) : "shirt_obsidian",
+              sizeStock: cleanSizes,
+              updatedAt: serverTimestamp()
+            };
+            if (p.embroideryPrices && Object.keys(p.embroideryPrices).length > 0) {
+              mutableData.embroideryPrices = p.embroideryPrices;
+            }
+            if (cloudProductIds.has(docId)) {
+              batch.update(doc(db, "products", docId), mutableData);
+            } else {
+              batch.set(doc(db, "products", docId), {
+                ...mutableData,
+                catalogScope: "PUBLIC",
+                totalSold: 0,
+                revenueGenerated: 0,
+                createdAt: serverTimestamp()
+              });
+            }
+          });
+          if (embPrices && Object.keys(embPrices).length > 0) {
+            batch.set(doc(db, "settings", "embroidery_pricing"), {
+              prices: embPrices,
+              updatedAt: serverTimestamp()
+            });
+          }
+          await batch.commit();
+          if (!silent) {
+            updateCloudBanner(
+              "online",
+              `Catálogo sincronizado en la nube (${currentUser.email})`,
+              "Todos los productos, pestañas y precios están publicados en tiempo real para cualquier enlace compartido."
+            );
+          }
+        } catch (err) {
+          console.error("pushFullCatalog error:", err);
+          if (!silent) alert("No se pudo sincronizar el catálogo: " + (err.message || err));
+        }
+      }
+    };
   </script>
 </body>
 </html>

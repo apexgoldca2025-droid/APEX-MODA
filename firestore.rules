@@ -32,7 +32,7 @@ service cloud.firestore {
                data.createdAt is timestamp && data.createdAt <= request.time;
       }
 
-      allow get, list: if isSignedIn();
+      allow get, list: if true;
 
       allow create: if isSignedIn() &&
                        isValidId(categoryId) &&
@@ -59,7 +59,7 @@ service cloud.firestore {
                data.catalogScope is string && data.catalogScope == 'PUBLIC' &&
                data.price is number && data.price >= 0 && data.price <= 100000 &&
                data.available is bool &&
-               data.imageKey is string && data.imageKey.size() >= 1 && data.imageKey.size() <= 300 &&
+               data.imageKey is string && data.imageKey.size() >= 1 && data.imageKey.size() <= 200000 &&
                data.sizeStock is map && data.sizeStock.size() >= 1 && data.sizeStock.size() <= 12 &&
                (!('embroideryPrices' in data) || (data.embroideryPrices is map && data.embroideryPrices.size() <= 10)) &&
                data.totalSold is int && data.totalSold >= 0 &&
@@ -87,8 +87,8 @@ service cloud.firestore {
                request.resource.data.diff(resource.data).affectedKeys().hasOnly(['sizeStock', 'totalSold', 'revenueGenerated', 'updatedAt']);
       }
 
-      allow get: if isSignedIn() && isValidId(productId);
-      allow list: if isSignedIn() && (isAdmin() || resource.data.catalogScope == 'PUBLIC');
+      allow get: if isValidId(productId) && (isAdmin() || resource.data.catalogScope == 'PUBLIC');
+      allow list: if isAdmin() || resource.data.catalogScope == 'PUBLIC';
 
       allow create: if isSignedIn() &&
                        isValidId(productId) &&
@@ -161,7 +161,7 @@ service cloud.firestore {
                data.updatedAt <= request.time;
       }
 
-      allow get, list: if isSignedIn();
+      allow get, list: if true;
       allow create, update: if isSignedIn() &&
                                isValidId(settingId) &&
                                isAdmin() &&
